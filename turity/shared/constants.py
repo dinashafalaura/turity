@@ -1,0 +1,39 @@
+"""Values every feature must agree on. Change them here, not in a feature."""
+
+APP_NAME = "TURITY"
+APP_VERSION = "v1.0"
+
+# Highest risk first. Sorting findings uses the index in this list.
+SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+
+SEVERITY_SHORT = {
+    "CRITICAL": "CRIT",
+    "HIGH": "HIGH",
+    "MEDIUM": "MED",
+    "LOW": "LOW",
+}
+
+# Report priority label per severity (PDF report: P0..P3).
+SEVERITY_PRIORITY = {
+    "CRITICAL": "P0",
+    "HIGH": "P1",
+    "MEDIUM": "P2",
+    "LOW": "P3",
+}
+
+CATEGORIES = [
+    "Security Vulnerability",
+    "Code Efficiency",
+    "Code Cleanliness",
+]
+
+# Theme key (stored in configs.json) -> (display name, tag shown on the card).
+THEMES = {
+    "dark": ("Dark", "DEFAULT"),
+    "light": ("Light", "DAYLIGHT"),
+    "dark_inverted": ("Dark Inverted", "HIGH CONTRAST"),
+    "light_inverted": ("Light Inverted", "PAPER MONO"),
+}
+
+MAX_FILES = 500
+SCAN_TIMEOUT_SECONDS = 8 * 60

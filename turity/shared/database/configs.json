@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "username": "Dina",
+  "theme": "Dark",
+  "ai_engine": "local",
+  "model": "qwen2.5-coder-0.5b",
+  "api_provider": "claude",
+  "api_key": "",
+  "min_severity": "MEDIUM",
+  "pdf_export_dir": "~/turity-reports",
+  "languages": {
+    ".py": {
+      "name": "Python",
+      "enabled": true
+    },
+    ".js": {
+      "name": "JavaScript",
+      "enabled": true
+    },
+    ".ts": {
+      "name": "TypeScript",
+      "enabled": true
+    },
+    ".go": {
+      "name": "Go",
+      "enabled": true
+    },
+    ".java": {
+      "name": "Java",
+      "enabled": true
+    },
+    ".php": {
+      "name": "PHP",
+      "enabled": true
+    },
+    ".rb": {
+      "name": "Ruby",
+      "enabled": true
+    },
+    ".rs": {
+      "name": "Rust",
+      "enabled": true
+    },
+    ".c": {
+      "name": "C",
+      "enabled": false
+    },
+    ".cpp": {
+      "name": "C++",
+      "enabled": false
+    },
+    ".html": {
+      "name": "HTML",
+      "enabled": true
+    },
+    ".css": {
+      "name": "CSS",
+      "enabled": true
+    }
+  },
+  "scan": {
+    "max_files": 500,
+    "timeout_seconds": 480
+  }
+}
