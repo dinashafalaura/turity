@@ -1,0 +1,23 @@
+# This folder is also the virtualenv. Ignore the venv parts,
+# keep the project. Collaborators recreate the venv locally.
+bin/
+include/
+lib/
+lib64
+lib64/
+pyvenv.cfg
+share/
+Scripts/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Generated reports and logs (keep the folder itself)
+output/*
+!output/.gitkeep
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
