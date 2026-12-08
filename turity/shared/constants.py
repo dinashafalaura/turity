@@ -37,3 +37,13 @@ THEMES = {
 
 MAX_FILES = 500
 SCAN_TIMEOUT_SECONDS = 8 * 60
+
+# First-time setup wizard
+TOTAL_SETUP_STEPS = 5
+
+# Local paths shown on the Admin Permission screen.
+# Keep in sync with the Figma copy (config / history / reports).
+from pathlib import Path
+
+CONFIG_DIR = Path.home() / ".turity"
+REPORT_DIR = Path.home() / "turity-reports"

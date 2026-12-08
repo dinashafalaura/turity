@@ -5,3 +5,4 @@ rich>=13.7        # TUI: Panel, Layout, Progress, Syntax, Table, Theme
 pandas>=2.2       # Statistics: DataFrame, groupby, value_counts
 fpdf2>=2.7.9      # A4 PDF report export
 readchar>=4.0     # Optional: single-key shortcuts [H] [?] [E] [Tab]
+
