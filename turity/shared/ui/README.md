@@ -96,7 +96,8 @@ frame = layout.modal_screen(
 
 | Komponen | Kegunaan |
 |---|---|
-| `title(text, subtitle=None)` | Judul besar di tengah |
+| `doto_title(text, subtitle=None, max_width=..., mode="auto")` | Judul display besar bergaya pixel-matrix `Doto` (`5x7` Half-Block / Quadrant) sesuai Figma |
+| `title(text, subtitle=None)` | Judul besar 1 baris di tengah |
 | `label(text, extra=None)` | Label bagian kecil |
 | `section_header(left, right=None)` | Label kiri + hint kanan |
 | `card(*body, heading=None, hint=None)` | Panel utama tempat konten |

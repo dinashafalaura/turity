@@ -12,7 +12,10 @@ cd turityEnv
 python3 -m venv .
 source bin/activate          # Windows: Scripts\activate
 pip install -r requirements.txt
+python -m turity.shared.fonts --install   # Installs bundled Doto & JetBrains Mono fonts
 ```
+
+Set your terminal emulator (or VS Code / Antigravity integrated terminal `terminal.integrated.fontFamily`) to **`JetBrains Mono`** (or `JetBrainsMono Nerd Font Mono`) so the TUI and `Doto` pixel-matrix banners render accurately to the Figma design.
 
 ## Structure
 
@@ -31,9 +34,11 @@ turity/
 │   ├── findings/       Feature 4: sorting, searching, History [H] (reads shared/database)
 │   └── report/         Feature 5: pandas statistics, A4 PDF + CSV export [E]
 └── shared/             Code shared across features
-    ├── ui/             Design system: theme, layout, components, keys, demo
+    ├── assets/fonts/   Bundled SIL OFL Doto & JetBrains Mono .ttf files
+    ├── ui/             Design system: theme, layout, components (incl. doto_title), keys, demo
     ├── database/       configs.json, history.csv, storage.py
     ├── constants.py    App name, severities, themes, limits
+    ├── fonts.py        Shared font paths (for fpdf2) & --install CLI
     └── reportResult/   Sample generated reports
 output/                  Generated PDF/CSV reports (git-ignored)
 docs/                    SKPL, UI/UX design, implementation guide
