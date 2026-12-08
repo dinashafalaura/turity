@@ -157,9 +157,14 @@ SAMPLE_HISTORY = [
 ]
 
 
-def _foundations_page():
+def _foundations_page(width=None):
+    banner_width = (width - 12) if width is not None else None
     return c.card(
-        c.title("Shared UI", "Component gallery for every Turity feature"),
+        c.doto_title(
+            "TURITY",
+            "Component gallery for every Turity feature",
+            max_width=banner_width,
+        ),
         c.label("SECTION LABEL", "extra hint · t.label"),
         Text("Body text uses t.text. Muted text explains context.", style="t.text"),
         Text("t.muted for secondary lines · t.faint for disabled hints.", style="t.muted"),
@@ -328,7 +333,7 @@ def _history_page(compact=False):
 
 def _pages(theme_key="dark", width=None):
     return {
-        "Foundations": _foundations_page(),
+        "Foundations": _foundations_page(width),
         "Controls": _controls_page(),
         "Models": _models_page(),
         "Findings": _findings_page(theme_key),
