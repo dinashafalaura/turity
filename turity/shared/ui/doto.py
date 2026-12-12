@@ -113,7 +113,7 @@ def build_bitmap(text: str, *, letter_gap: int = 1, word_gap: int = 3) -> list[s
     """Build a 7-row `'0'`/`'1'` bitmap string list for ``text``."""
     cleaned = " ".join(text.upper().split())
     if not cleaned:
-        return ["0" * 0 for _ in range(DOTO_HEIGHT)]
+        return ["" for _ in range(DOTO_HEIGHT)]
 
     rows = ["" for _ in range(DOTO_HEIGHT)]
     for idx, ch in enumerate(cleaned):

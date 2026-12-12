@@ -1,10 +1,10 @@
-"""Fitur adminPermission — Step 3 dari 5 Setup Wizard Turity.
+"""Fitur adminPermission — Step 5 dari 5 Setup Wizard Turity.
 
 Menangani tampilan dan validasi perizinan akses direktori proyek
 serta izin penyimpanan file laporan dan riwayat lokal.
 
 Developer : Razzan
-Step      : 3 / 5
+Step      : 5 / 5
 
 Cara pakai:
     from turity.features.adminPermission import run_admin_permission

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from turity.shared import database
-from turity.shared.constants import THEMES
+from turity.shared.ui.theme import resolve_theme_key
 
 SETUP_WIZARD_DB_PATH = (
     Path(__file__).resolve().parents[2] / "database" / "setupWizard.json"
@@ -60,22 +60,6 @@ def validate_username(raw: str | None) -> tuple[bool, str, str]:
     ):
         return False, cleaned, "Username cannot contain control characters."
     return True, cleaned, ""
-
-
-def resolve_theme_key(theme_value: str | None) -> str:
-    """Normalize a stored theme display name or key into a `THEMES` key."""
-    if not theme_value:
-        return "dark"
-    normalized = str(theme_value).strip().lower()
-    if normalized in THEMES:
-        return normalized
-    for key, (display_name, _) in THEMES.items():
-        if display_name.lower() == normalized:
-            return key
-    underscored = normalized.replace(" ", "_").replace("-", "_")
-    if underscored in THEMES:
-        return underscored
-    return "dark"
 
 
 def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:

@@ -1,6 +1,6 @@
 """Reusable widgets for every Turity screen.
 
-Each function returns a rich renderable. Nothing is printed here; put the
+Each function returns a Rich renderable. Nothing is printed here; put the
 result inside layout.screen(...) and draw it with layout.show(...).
 
 Shared data shapes
@@ -23,9 +23,13 @@ finding (dict), produced by the analyzer, used by findings and report:
 history record (dict), see shared/database/storage.py.
 """
 
+from __future__ import annotations
+
 from rich import box
 from rich.align import Align
+from rich.cells import cell_len
 from rich.console import Group
+from rich.padding import Padding
 from rich.panel import Panel
 from rich.progress import (
     BarColumn,
@@ -34,6 +38,7 @@ from rich.progress import (
     TextColumn,
     TimeElapsedColumn,
 )
+from rich.rule import Rule
 from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
@@ -44,20 +49,21 @@ from turity.shared.constants import (
     SEVERITY_SHORT,
     THEMES,
 )
-from turity.shared.ui.doto import doto_lines, resolve_doto_mode
+from turity.shared.ui.doto import doto_lines
 from turity.shared.ui.layout import BLANK
-from turity.shared.ui.theme import get_palette
+from turity.shared.ui.theme import DEFAULT_THEME, get_palette, resolve_theme_key
 
 # Text helpers
 
 
-def title(text, subtitle=None):
+def title(text, subtitle=None, *, spaced=False, trailing_blank=True):
     """Big centered heading, e.g. 'WELCOME TO TURITY'."""
-    spaced = " ".join(text.upper())
-    parts = [Text(spaced, style="t.title", justify="center")]
+    heading = " ".join(text.upper()) if spaced else text.upper()
+    parts = [Text(heading, style="t.title", justify="center")]
     if subtitle:
         parts.append(Text(subtitle, style="t.muted", justify="center"))
-    parts.append(Text(""))
+    if trailing_blank:
+        parts.append(Text(""))
     return Group(*parts)
 
 
@@ -73,19 +79,18 @@ def doto_title(
 ):
     """Centered 5x7 `Doto` pixel-matrix display heading with optional subtitle.
 
-    Uses 4-row Unicode Half-Blocks (`▀▄█`) on wide terminals (`max_width >=`
-    banner width), automatically switches to 4-row Quadrant Blocks on medium
-    terminals (such as `80x24`), and falls back to a 1-line uppercase string
-    on very narrow viewports or when `mode="plain"`.
+    Uses 4-row Unicode Half-Blocks (`▀▄█`) on wide terminals, switches to 4-row
+    Quadrant Blocks on medium terminals (such as `80x24`), and falls back to
+    a 1-line uppercase string on very narrow viewports or when `mode="plain"`.
     """
     lines = doto_lines(text, max_width=max_width, mode=mode)
     if len(lines) == 1:
-        banner = Text(lines[0], style=style, justify="center")
+        banner_widget = Text(lines[0], style=style, justify="center")
     else:
-        banner = Align.center(
+        banner_widget = Align.center(
             Text("\n".join(lines), style=style, no_wrap=True, overflow="crop")
         )
-    parts = [banner]
+    parts = [banner_widget]
     if subtitle:
         parts.append(Text(subtitle, style=subtitle_style, justify="center"))
     if trailing_blank:
@@ -104,8 +109,8 @@ def label(text, extra=None):
 def section_header(left, right=None):
     """One row with a label on the left and a hint on the right."""
     grid = Table.grid(expand=True)
-    grid.add_column(justify="left")
-    grid.add_column(justify="right")
+    grid.add_column(justify="left", ratio=1)
+    grid.add_column(justify="right", no_wrap=True)
     left_text = label(left) if isinstance(left, str) else left
     right_text = (
         Text(right, style="t.muted") if isinstance(right, str) else (right or "")
@@ -138,9 +143,40 @@ def scan_label(language, path):
 # Containers
 
 
-def card(*body, heading=None, hint=None, width=None, highlight=False):
-    """Bordered panel on the surface color. Most content sits inside one."""
+def card(
+    *body,
+    heading=None,
+    hint=None,
+    width=None,
+    highlight=False,
+    header_title=None,
+    header_hint=None,
+    padding=(1, 2),
+):
+    """Bordered monochrome panel on the surface color.
+
+    Pass `header_title` (and optional `header_hint`) for Figma's full-bleed
+    header strip separated by a 1px bottom border above the padded body.
+    """
     items = list(body)
+    if header_title:
+        header_row = section_header(
+            Text(str(header_title).upper(), style="t.panel.header"),
+            Text(str(header_hint), style="t.panel.header.hint") if header_hint else None,
+        )
+        header_strip = Group(
+            Padding(header_row, (0, 2), style="t.panel.header"),
+            Rule(style="t.border", characters="─"),
+        )
+        return Panel(
+            Group(header_strip, Padding(Group(*items), padding)),
+            box=box.SQUARE,
+            style="t.surface",
+            border_style="t.border.strong" if highlight else "t.border",
+            padding=(0, 0),
+            width=width,
+        )
+
     if heading:
         items.insert(0, section_header(heading, hint))
         items.insert(1, Text(""))
@@ -149,7 +185,7 @@ def card(*body, heading=None, hint=None, width=None, highlight=False):
         box=box.SQUARE,
         style="t.surface",
         border_style="t.border.strong" if highlight else "t.border",
-        padding=(1, 2),
+        padding=padding,
         width=width,
     )
 
@@ -174,60 +210,141 @@ def modal(heading, *body, tag=None, buttons=None, width=80):
 # Inputs and buttons
 
 
-def input_field(
-    value="", heading=None, hint="↵ Enter", masked=False, placeholder="", focused=True
-):
-    """Text box drawn like '> luthfi.dev █        ↵ Enter'.
+def _truncate_left(text: str, max_cells: int) -> str:
+    """Keep the right tail of ``text`` within ``max_cells`` terminal columns."""
+    if max_cells <= 0:
+        return ""
+    if cell_len(text) <= max_cells:
+        return text
+    if max_cells == 1:
+        return "…"
 
-    This only draws the box. Read the actual text with keys.ask_text().
-    """
+    budget = max_cells - cell_len("…")
+    kept: list[str] = []
+    used = 0
+    for ch in reversed(text):
+        ch_cells = cell_len(ch)
+        if used + ch_cells > budget:
+            break
+        kept.append(ch)
+        used += ch_cells
+    return "…" + "".join(reversed(kept))
+
+
+def input_field(
+    value="",
+    heading=None,
+    hint="↵ Enter",
+    masked=False,
+    placeholder="",
+    focused=True,
+    disabled=False,
+    error=False,
+    state=None,
+    max_width=None,
+):
+    """Terminal prompt box supporting default, focused, disabled, and error states."""
+    if state is not None:
+        normalized_state = str(state).lower()
+        is_disabled = normalized_state == "disabled"
+        is_focused = normalized_state == "focused"
+        is_error = normalized_state == "error"
+    else:
+        is_disabled = bool(disabled)
+        is_focused = bool(focused) and not is_disabled
+        is_error = bool(error) and not is_disabled
+
     shown = value
     if masked and value:
-        shown = value[:4] + "•" * max(len(value) - 8, 4) + value[-4:]
+        if len(value) <= 8:
+            shown = "•" * len(value)
+        else:
+            shown = value[:4] + "•" * max(len(value) - 8, 4) + value[-4:]
+
+    if max_width is not None and shown:
+        shown = _truncate_left(shown, max_width)
+
     text = Text()
-    text.append("> ", style="t.accent")
+    text.append("> ", style="t.muted" if is_disabled else "t.accent")
     if shown:
-        text.append(shown, style="t.input")
-    else:
-        text.append(placeholder, style="t.faint")
-    if focused:
-        text.append(" █", style="t.text")
+        text.append(shown, style="t.muted" if is_disabled else "t.input")
+    elif placeholder:
+        text.append(placeholder, style="t.muted" if is_disabled else "t.faint")
+
+    if is_focused:
+        if shown or placeholder:
+            text.append(" ")
+        text.append("█", style="t.text")
+
+    hint_style = "t.hint.error" if is_error else "t.muted"
     grid = Table.grid(expand=True)
-    grid.add_column(justify="left", ratio=1)
-    grid.add_column(justify="right")
-    grid.add_row(text, Text(hint, style="t.muted"))
+    grid.add_column(justify="left", ratio=1, no_wrap=True)
+    grid.add_column(justify="right", no_wrap=True)
+    grid.add_row(text, Text(hint, style=hint_style))
+
+    if is_disabled:
+        border_style = "t.border.subtle"
+    elif is_focused and not is_error:
+        border_style = "t.border.strong"
+    else:
+        border_style = "t.border"
+
     box_panel = Panel(
         grid,
         box=box.SQUARE,
         style="t.input",
-        border_style="t.border.strong" if focused else "t.border",
+        border_style=border_style,
+        padding=(0, 1),
     )
     if heading:
         return Group(label(heading), box_panel)
     return box_panel
 
 
-def button(text, key=None, primary=False, disabled=False):
-    """'Next  [Enter]'. Primary buttons use the accent color."""
-    style = "t.button"
-    if primary:
-        style = "t.button.primary"
+def button(text, key=None, primary=False, disabled=False, variant=None, compact=False):
+    """Action button (`Primary` solid accent or `Secondary` bordered surface)."""
+    if variant is not None:
+        is_primary = str(variant).lower() == "primary"
+    else:
+        is_primary = bool(primary)
+
     if disabled:
         style = "t.button.disabled"
-    caption = f"  {text}  [{key}]  " if key else f"  {text}  "
-    return Text(caption, style=style)
+    elif is_primary:
+        style = "t.button.primary"
+    else:
+        style = "t.button.secondary"
+
+    if compact:
+        caption = f"  {text}  [{key}]  " if key else f"  {text}  "
+        return Text(caption, style=style)
+
+    caption = f" {text}  [{key}] " if key else f" {text} "
+    return Panel(
+        Text(caption),
+        box=BLANK if is_primary else box.SQUARE,
+        style=style,
+        border_style="t.border.subtle" if disabled else "t.border.strong",
+        padding=(0, 1),
+    )
 
 
 def button_row(buttons, note=None):
     """Buttons aligned right, optional muted note on the left."""
-    row = Text()
+    row = Table.grid(padding=(0, 0))
+    cells = []
     for index, item in enumerate(buttons):
         if index > 0:
-            row.append("  ")
-        row.append_text(item)
-    grid = Table.grid(expand=True)
-    grid.add_column(justify="left", ratio=1)
-    grid.add_column(justify="right")
+            row.add_column(width=2)
+            cells.append("")
+        row.add_column(no_wrap=True, vertical="middle")
+        cells.append(item)
+    if cells:
+        row.add_row(*cells)
+
+    grid = Table.grid(expand=True, padding=(0, 1), pad_edge=False)
+    grid.add_column(justify="left", ratio=1, vertical="middle")
+    grid.add_column(justify="right", no_wrap=True, vertical="middle")
     grid.add_row(Text(note or "", style="t.muted"), row)
     return grid
 
@@ -236,10 +353,7 @@ def button_row(buttons, note=None):
 
 
 def choice_row(options, selected, hint=None):
-    """Horizontal single choice, as in Settings > Terminal Theme.
-
-    options: list of (label, sublabel). selected: index of the active option.
-    """
+    """Horizontal single choice, as in Settings > Terminal Theme."""
     grid = Table.grid(expand=True, padding=(0, 2))
     for _ in options:
         grid.add_column(ratio=1)
@@ -282,7 +396,7 @@ def radio(text, active, sub=None):
 
 
 def checkbox_item(heading, description, tag="REQUIRED", checked=True):
-    """Permission row in setup step 3."""
+    """Permission row with checkbox mark."""
     grid = Table.grid(padding=(0, 2))
     grid.add_column(width=3)
     grid.add_column(width=10)
@@ -290,59 +404,125 @@ def checkbox_item(heading, description, tag="REQUIRED", checked=True):
     mark = Text("[x]" if checked else "[ ]", style="t.accent" if checked else "t.faint")
     body = Text(heading, style="t.title")
     body.append(f"\n{description}", style="t.muted")
-    tag_style = "t.sev.high" if tag == "ELEVATED" else "t.key"
-    grid.add_row(mark, Text(f" {tag} ", style=tag_style), body)
+    grid.add_row(mark, badge(tag), body)
     return grid
 
 
-def theme_preview(theme_key, selected=False):
+def permission_row(
+    heading,
+    description,
+    tag="REQUIRED",
+    ok=None,
+    *,
+    compact: bool = False,
+    show_description: bool = True,
+):
+    """Figma 00e permission row: flat badge left, bold heading + muted desc right."""
+    head = Text(heading, style="t.title")
+    if ok is True:
+        head.append("  ✓", style="t.info")
+    elif ok is False:
+        head.append("  ✗", style="t.sev.crit.text")
+
+    body = Group(head, Text(description, style="t.muted")) if show_description else head
+    grid = Table.grid(expand=True, padding=(0, 1))
+    grid.add_column(width=11, no_wrap=True, vertical="middle")
+    grid.add_column(ratio=1)
+    grid.add_row(badge(tag), body)
+    if compact:
+        return grid
+    return Panel(
+        grid,
+        box=box.SQUARE,
+        style="t.tile",
+        border_style="t.border.subtle",
+        padding=(0, 1),
+    )
+
+
+def theme_preview(theme_key, selected=False, outer_bg=None):
     """Mini preview card for one theme, drawn in that theme's own colors."""
-    p = get_palette(theme_key)
-    name, tag = THEMES[theme_key]
-    inner = Text()
-    inner.append("TURITY", style=f"bold {p['text']}")
-    inner.append("\n> /workspace/app", style=f"{p['text']} on {p['bg']}")
-    inner.append("\n[OK] Ready · 0 issues", style=p["muted"])
+    resolved = resolve_theme_key(theme_key)
+    p = get_palette(resolved)
+    name, tag = THEMES[resolved]
+
+    preview_bg = str(p.get("preview_bg", p["bg"]))
+    preview_text = str(p.get("preview_text", p["text_primary"]))
+    preview_input_bg = str(p.get("preview_input_bg", p["input_bg"]))
+    preview_muted = str(p["text_muted"])
+    preview_border = str(p["border_subtle"])
+    accent_color = str(p["accent"])
+    blend_bg = outer_bg or str(p["raised"] if selected else p["canvas"])
+
+    inner = Table.grid(expand=True, padding=(0, 1))
+    inner.add_column(ratio=1, no_wrap=True)
+    inner.add_column(justify="right", no_wrap=True)
+    inner.add_row(
+        Text("TURITY", style=f"bold {preview_text}"),
+        Text("━━", style=f"bold {accent_color} on {preview_bg}"),
+    )
+    inner.add_row(
+        Text("> /workspace/app", style=f"{preview_text} on {preview_input_bg}"),
+        Text("", style=f"on {preview_input_bg}"),
+    )
+    inner.add_row(Text("[OK] Ready · 0 issues", style=preview_muted), Text(""))
+
     preview = Panel(
-        inner, box=box.SQUARE, style=f"on {p['surface']}", border_style=p["border"]
+        inner,
+        box=box.SQUARE,
+        style=f"on {preview_bg}",
+        border_style=f"{preview_border} on {blend_bg}",
+        padding=(0, 0),
     )
     caption = section_header(
         Text(
             ("▸ " if selected else "  ") + name,
-            style="t.title" if selected else "t.text",
+            style="t.title" if selected else "t.text.secondary",
         ),
-        Text(tag, style="t.info" if selected else "t.faint"),
+        Text(tag, style="t.info" if selected else "t.muted"),
     )
     return Panel(
         Group(preview, caption),
         box=box.SQUARE,
-        style="t.selected" if selected else "t.surface",
-        border_style="t.border.strong" if selected else "t.border",
+        style="t.selected" if selected else "t.tile",
+        border_style="t.border.strong" if selected else "t.border.subtle",
+        padding=(0, 1),
     )
 
 
-def theme_grid(selected_key):
-    """2x2 grid of theme previews (setup wizard theme step)."""
+def theme_grid(selected_key=DEFAULT_THEME, compact=False):
+    """2x2 grid of theme previews (or compact choice rows on tight viewports)."""
     keys = list(THEMES)
+    resolved = resolve_theme_key(selected_key)
+
+    if compact:
+        selected_index = keys.index(resolved)
+        first_sel = selected_index if selected_index < 2 else -1
+        second_sel = selected_index - 2 if selected_index >= 2 else -1
+        return Group(
+            choice_row(list(THEMES.values())[:2], first_sel),
+            choice_row(list(THEMES.values())[2:], second_sel),
+        )
+
+    active_palette = get_palette(resolved)
     grid = Table.grid(expand=True, padding=(0, 1))
     grid.add_column(ratio=1)
     grid.add_column(ratio=1)
     for row in range(0, len(keys), 2):
         pair = keys[row : row + 2]
-        grid.add_row(*[theme_preview(key, key == selected_key) for key in pair])
+        cells = []
+        for key in pair:
+            is_selected = key == resolved
+            outer_bg = str(
+                active_palette["raised"] if is_selected else active_palette["canvas"]
+            )
+            cells.append(theme_preview(key, is_selected, outer_bg=outer_bg))
+        grid.add_row(*cells)
     return grid
 
 
 def option_row(option, selected=False):
-    """One selectable row for model/provider lists.
-
-    option: {
-        "name": "qwen2.5-coder-0.5b",
-        "description": "Fast code analysis · Python, JS, TS, Go",
-        "meta": "680 MB",
-        "tag": "RECOMMENDED",
-    }
-    """
+    """One selectable row for model/provider lists."""
     name = option.get("name", "")
     description = option.get("description", "")
     meta = option.get("meta", "")
@@ -405,11 +585,7 @@ def setting_row(label_text, control, description=None, selected=False, hint=None
 
 
 def provider_tabs(providers, selected_index=0):
-    """Horizontal provider chooser: Claude / ChatGPT / DeepSeek / Gemini.
-
-    providers: [{"name": "Claude", "hint": "sk-ant-..."}] or
-               [("Claude", "sk-ant-...")].
-    """
+    """Horizontal provider chooser: Claude / ChatGPT / DeepSeek / Gemini."""
     entries = []
     for item in providers:
         if isinstance(item, dict):
@@ -433,30 +609,58 @@ def provider_tabs(providers, selected_index=0):
     return grid
 
 
-def summary_bar(items, tag=None, label_text="SUMMARY"):
-    """One-line summary used by setup step 5 and the scan result.
-
-    items: list of (label, value) pairs, or a dict.
-    """
+def summary_bar(items, tag=None, label_text="SUMMARY", tone="info", boxed=True):
+    """One-line summary strip used by setup step 5 and the scan result."""
     pairs = list(items.items()) if isinstance(items, dict) else list(items)
     text = Text()
-    text.append(f"{label_text.upper()}:   ", style="t.label")
+    text.append(f"{label_text.upper()}:  ", style="t.label")
     for index, (key, value) in enumerate(pairs):
         if index > 0:
             text.append("  ·  ", style="t.faint")
         if key is not None:
             text.append(f"{key}: ", style="t.muted")
-        text.append(str(value), style="t.title")
+        text.append(str(value), style="t.text.secondary")
+
+    tag_style = "t.sev.crit.text" if tone == "error" else "t.ok"
+    tag_text = Text(f" {str(tag).upper()} ", style=tag_style) if tag else Text("")
+
     grid = Table.grid(expand=True)
     grid.add_column(ratio=1)
-    grid.add_column(justify="right")
-    tag_text = Text(f" {str(tag).upper()} ", style="t.ok") if tag else Text("")
+    grid.add_column(justify="right", no_wrap=True)
     grid.add_row(text, tag_text)
-    return grid
+    if not boxed:
+        return grid
+    return Panel(
+        grid,
+        box=box.SQUARE,
+        style="t.summary.strip",
+        border_style="t.border.subtle",
+        padding=(0, 1),
+    )
 
 
-def banner(message, tone="info", title=None, hint=None):
+def banner(message, tone="info", title=None, hint=None, flat=False):
     """Status strip. tone: info, success, warning or error."""
+    if flat:
+        flat_tones = {
+            "info": "t.banner.info",
+            "success": "t.banner.info",
+            "warning": "t.banner.warn",
+            "error": "t.banner.error",
+        }
+        style = flat_tones.get(tone, "t.banner.info")
+        content = Text()
+        if title:
+            content.append(f"{str(title).upper()}  ", style=style)
+        content.append(str(message), style=style)
+        if hint:
+            content.append(f"  {hint}", style=style)
+        strip = Table.grid(expand=True, padding=(0, 1))
+        strip.style = style
+        strip.add_column(justify="left", ratio=1)
+        strip.add_row(content)
+        return strip
+
     tones = {
         "info": "t.info",
         "success": "t.ok",
@@ -475,7 +679,7 @@ def banner(message, tone="info", title=None, hint=None):
         content,
         box=box.SQUARE,
         style="t.surface",
-        border_style=style,
+        border_style="t.border",
         padding=(0, 2),
     )
 
@@ -516,10 +720,35 @@ def severity_style(severity):
     return f"t.sev.{short}"
 
 
-def badge(severity, long=False):
-    """Colored tag: ' CRIT ' or ' CRITICAL ' when long=True."""
-    caption = severity if long else SEVERITY_SHORT.get(severity, severity)
-    return Text(f" {caption} ", style=severity_style(severity))
+_BADGE_STYLES = {
+    "CRITICAL": "t.badge.crit",
+    "CRIT": "t.badge.crit",
+    "HIGH": "t.badge.high",
+    "MEDIUM": "t.badge.med",
+    "MED": "t.badge.med",
+    "WARN": "t.badge.med",
+    "WARNING": "t.badge.med",
+    "LOW": "t.badge.low",
+    "IDLE": "t.badge.low",
+    "REQUIRED": "t.badge.required",
+    "ELEVATED": "t.badge.elevated",
+    "DONE": "t.badge.done",
+    "PASS": "t.badge.done",
+    "OK": "t.badge.done",
+    "READY": "t.badge.done",
+    "ERR": "t.badge.crit",
+    "ERROR": "t.badge.crit",
+    "BLOCKED": "t.badge.crit",
+}
+
+
+def badge(label_text, long=False, variant=None):
+    """Flat borderless pill for severity ('CRIT') or semantic status ('REQUIRED')."""
+    upper = str(label_text).upper()
+    caption = upper if long else SEVERITY_SHORT.get(upper, upper)
+    lookup = str(variant).upper() if variant is not None else upper
+    style = _BADGE_STYLES.get(lookup, severity_style(upper))
+    return Text(f" {caption} ", style=style)
 
 
 def count_severities(findings):
@@ -587,11 +816,7 @@ def code_block(
     heading=None,
     hint=None,
 ):
-    """Source snippet with line numbers.
-
-    flagged: line numbers drawn with a red background and '▶'.
-    fixed:   line numbers drawn with a blue background and '✓'.
-    """
+    """Source snippet with line numbers."""
     code = "\n".join(lines)
     syntax = Syntax(code, language, theme=get_palette(theme_key)["syntax"])
     highlighted = syntax.highlight(code).split("\n")
@@ -673,14 +898,7 @@ def finding_detail(finding, theme_key="dark"):
 
 
 def make_progress():
-    """Progress bar for the scanning screen.
-
-    Usage inside a Live screen:
-        progress = make_progress()
-        task = progress.add_task(scan_label("Python", "src/app.py"), total=142)
-        progress.update(task, advance=1, description=scan_label(lang, path))
-    Put `progress` in the body of layout.screen(); it redraws itself.
-    """
+    """Progress bar for the scanning screen."""
     limit = format_duration(SCAN_TIMEOUT_SECONDS).replace("m ", ":").replace("s", "")
     return Progress(
         TextColumn("{task.description}"),
@@ -709,11 +927,7 @@ def history_findings_text(record):
 
 
 def history_table(records, selected_index=0, max_rows=None, compact=False):
-    """Scan history table. `records` comes from storage.read_history().
-
-    With compact=True the duration and PDF columns are hidden, which keeps the
-    table readable on narrow terminals (80 columns).
-    """
+    """Scan history table. `records` comes from storage.read_history()."""
     table = Table(
         expand=True,
         box=box.SIMPLE_HEAD,

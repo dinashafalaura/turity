@@ -8,6 +8,8 @@ The check mode renders every page without needing a real terminal, so it can
 run in CI or before a pull request.
 """
 
+from __future__ import annotations
+
 import argparse
 
 from rich.console import Console
@@ -78,7 +80,10 @@ SAMPLE_FINDINGS = [
         "file": "src/services/cart.py",
         "line": 64,
         "description": "One query is issued per cart item.",
-        "snippet": ["for item in cart.items:", "    product = db.query(Product).get(item.product_id)"],
+        "snippet": [
+            "for item in cart.items:",
+            "    product = db.query(Product).get(item.product_id)",
+        ],
         "snippet_start": 64,
         "recommendation": ["Eager-load product relationships in one query."],
     },
@@ -157,18 +162,28 @@ SAMPLE_HISTORY = [
 ]
 
 
-def _foundations_page(width=None):
+def _foundations_page(width=None, height=None):
     banner_width = (width - 12) if width is not None else None
+    compact = height is not None and height <= 24
+    pills = Text()
+    for index, name in enumerate(
+        ("REQUIRED", "ELEVATED", "DONE", "CRITICAL", "HIGH", "MEDIUM", "LOW")
+    ):
+        if index > 0:
+            pills.append(" ")
+        pills.append_text(c.badge(name))
+
     return c.card(
         c.doto_title(
             "TURITY",
             "Component gallery for every Turity feature",
             max_width=banner_width,
+            mode="plain" if compact else "auto",
+            trailing_blank=not compact,
         ),
         c.label("SECTION LABEL", "extra hint · t.label"),
         Text("Body text uses t.text. Muted text explains context.", style="t.text"),
-        Text("t.muted for secondary lines · t.faint for disabled hints.", style="t.muted"),
-        Text(""),
+        pills,
         c.kv_grid(
             [
                 ("Project path", "/workspace/ecommerce-api"),
@@ -177,54 +192,85 @@ def _foundations_page(width=None):
                 ("Timestamp", "2026-12-01 19:27 WIB"),
             ]
         ),
-        Text(""),
         c.banner(
             "Theme tokens, containers and typography are loaded.",
             tone="success",
             title="READY",
-            hint="Use the style names below instead of raw hex colors.",
         ),
-        heading="Foundations",
-        hint="CARD · TEXT · KV GRID · BANNER",
+        header_title="Foundations",
+        header_hint="CARD · DOTO · BADGE · KV GRID · BANNER",
+        padding=(0, 2) if compact else (1, 2),
     )
 
 
-def _controls_page():
-    return c.card(
-        c.input_field("luthfi.dev", heading="USERNAME", hint="↵ Enter"),
-        Text(""),
+def _controls_page(width=None, height=None):
+    compact = height is not None and height <= 24
+    if compact:
+        max_input = max(16, (width or 80) - 24)
+        return c.card(
+            c.input_field("luthfi.dev", heading="USERNAME (FOCUSED)", state="focused", max_width=max_input),
+            c.input_field("", heading="ERROR PROMPT", placeholder="Required", state="error"),
+            c.banner("Username cannot be empty.", tone="error", flat=True),
+            c.button_row(
+                [
+                    c.button("Back", "Esc", compact=True),
+                    c.button("Save & Next", "Enter", primary=True, compact=True),
+                ],
+                note="4 states in wide view.",
+            ),
+            header_title="Controls",
+            header_hint="INPUT · FLAT BANNER · BUTTONS",
+            padding=(0, 2),
+        )
+
+    col_width = max(12, ((width or 100) // 2) - 20)
+    grid = Table.grid(expand=True, padding=(0, 1))
+    grid.add_column(ratio=1)
+    grid.add_column(ratio=1)
+    grid.add_row(
+        c.input_field("luthfi.dev", heading="USERNAME (FOCUSED)", state="focused", max_width=col_width),
+        c.input_field("readonly-dir", heading="PATH (DEFAULT)", state="default", max_width=col_width),
+    )
+    grid.add_row(
         c.input_field(
             "sk-ant-api03-secret-key-9f3a",
-            heading="API KEY",
-            hint="masked",
+            heading="API KEY (DISABLED)",
+            hint="locked",
             masked=True,
+            state="disabled",
+            max_width=col_width,
         ),
+        c.input_field("", heading="ERROR PROMPT", placeholder="Required", state="error"),
+    )
+    return c.card(
+        grid,
+        c.banner("Username cannot be empty.", tone="error", flat=True),
         Text(""),
-        c.provider_tabs(
-            [
-                ("Claude", "sk-ant-..."),
-                ("ChatGPT", "sk-proj-..."),
-                ("DeepSeek", "sk-ds-..."),
-                ("Gemini", "AIzaSy..."),
-            ],
-            selected_index=0,
-        ),
-        Text(""),
-        c.numbered_choice(["LOW", "MEDIUM", "HIGH", "CRITICAL"], selected=1),
-        Text(""),
-        c.setting_row(
-            "Terminal theme",
-            Text("Dark  ·  Default", style="t.text"),
-            description="Owned by the theme module.",
-            selected=True,
-            hint="[←/→] switch theme",
-        ),
         c.button_row(
-            [c.button("Skip", "S"), c.button("Save & Next", "Enter", primary=True)],
+            [c.button("Back", "Esc"), c.button("Save & Next", "Enter", primary=True)],
             note="Controls match the setup wizard and Settings screens.",
         ),
-        heading="Controls",
-        hint="INPUT · PROVIDER TABS · CHOICE · BUTTON",
+        header_title="Controls",
+        header_hint="4-STATE INPUT · FLAT BANNER · BUTTONS",
+        padding=(1, 2),
+    )
+
+
+def _themes_page(theme_key, width=None, height=None):
+    compact = (width is not None and width < 100) or (height is not None and height <= 24)
+    return c.card(
+        c.theme_grid(theme_key, compact=compact),
+        Text(""),
+        c.button_row(
+            [
+                c.button("Back", "Esc", compact=compact),
+                c.button("Apply Theme & Next", "Enter", primary=True, compact=compact),
+            ],
+            note="Matches Turity Color Style modes (Dark / Light / Inverted)",
+        ),
+        header_title="Theme Picker",
+        header_hint="2x2 MINI PREVIEW GRID",
+        padding=(0, 2) if compact else (1, 2),
     )
 
 
@@ -274,45 +320,50 @@ def _findings_page(theme_key):
     return grid
 
 
-def _states_page():
+def _states_page(height=None):
+    compact = height is not None and height <= 24
     progress = c.make_progress()
     task = progress.add_task(
         c.scan_label("Python", "src/auth/login.py"),
         total=142,
     )
     progress.update(task, completed=91)
-    return c.card(
+    items = [
         progress,
-        Text(""),
+        c.permission_row(
+            "Read Project Source Directories",
+            "Read-only access to iterate files inside your selected project directory.",
+            tag="REQUIRED",
+            ok=True,
+        ),
+    ]
+    if not compact:
+        items.append(
+            c.permission_row(
+                "Administrator / Elevated Directory Access",
+                "Allows scanning protected or system-owned folders.",
+                tag="ELEVATED",
+                ok=None,
+            )
+        )
+    items.append(
         c.summary_bar(
             [
                 ("Operator", "luthfi.dev"),
                 ("Model", "qwen2.5-coder-0.5b"),
                 ("API", "Claude"),
             ],
-            tag="READY",
-        ),
-        Text(""),
-        c.banner(
-            "Scan #TR-006 completed in 03m 42s.",
-            tone="info",
-            title="DONE",
-            hint="Saved to History [H].",
-        ),
-        c.banner(
-            "localStorage is unavailable; settings will not persist.",
-            tone="warning",
-            title="WARNING",
-        ),
-        c.banner(
-            "Timeout limit reached. History keeps the partial scan.",
-            tone="error",
-            title="ERROR",
-        ),
-        Text(""),
-        c.empty_state("No scans yet.", "Run a scan from 01 Input Directory."),
-        heading="Progress & states",
-        hint="PROGRESS · SUMMARY · BANNER · EMPTY",
+            tag="[READY]",
+        )
+    )
+    if not compact:
+        items.append(c.banner("Scan #TR-006 completed in 03m 42s.", tone="info", title="DONE"))
+
+    return c.card(
+        *items,
+        header_title="Progress & states",
+        header_hint="PROGRESS · PERMISSION ROW · SUMMARY BAR · BANNER",
+        padding=(0, 2) if compact else (1, 2),
     )
 
 
@@ -324,35 +375,38 @@ def _history_page(compact=False):
             [
                 ("Selected", "/workspace/ecommerce-api"),
                 ("Change", "Improved -7 issues vs Nov 28"),
-            ]
+            ],
+            boxed=False,
         ),
         heading="Scan history",
         hint="4 RECORDS · ~/turity-reports",
     )
 
 
-def _pages(theme_key="dark", width=None):
+def _pages(theme_key="dark", width=None, height=None):
     return {
-        "Foundations": _foundations_page(width),
-        "Controls": _controls_page(),
+        "Foundations": _foundations_page(width, height),
+        "Controls": _controls_page(width, height),
+        "Themes": _themes_page(theme_key, width, height),
         "Models": _models_page(),
         "Findings": _findings_page(theme_key),
-        "States": _states_page(),
+        "States": _states_page(height),
         "History": _history_page(compact=width is not None and width < 96),
     }
 
 
-def _frame(body, name, hints):
+def _frame(body, name, hints, width=None, height=None):
     return layout.screen(
         body,
         layout.header(Text(name, style="t.label")),
-        layout.footer(hints),
+        layout.footer(hints, width=width),
         center_body=False,
+        height=height,
     )
 
 
 def run_check(theme_key, width, height):
-    pages = _pages(theme_key, width)
+    pages = _pages(theme_key, width, height)
     console = Console(
         record=True,
         width=width,
@@ -361,7 +415,10 @@ def run_check(theme_key, width, height):
         theme=Theme(theme.build_styles(theme_key)),
     )
     for name, body in pages.items():
-        console.print(_frame(body, name, [("←/→", "Page"), ("Esc", "Quit")]), height=height)
+        console.print(
+            _frame(body, name, [("←/→", "Page"), ("Esc", "Quit")], width=width, height=height),
+            height=height,
+        )
         rendered = console.export_text()
         if not rendered.strip():
             raise SystemExit(f"Page rendered empty: {name}")
@@ -374,7 +431,7 @@ def run_check(theme_key, width, height):
 
 def run_interactive(theme_key):
     console = theme.make_console(theme_key)
-    pages = _pages(theme_key, console.width)
+    pages = _pages(theme_key, console.width, console.height)
     names = list(pages)
     index = 0
     try:
@@ -383,6 +440,8 @@ def run_interactive(theme_key):
                 pages[names[index]],
                 names[index],
                 [("←/→", "Page"), ("Esc", "Quit")],
+                width=console.width,
+                height=console.height,
             )
             layout.show(console, frame)
             pressed = keys.read_key()
@@ -406,7 +465,7 @@ def main(argv=None):
     parser.add_argument("--height", type=int, default=34)
     arguments = parser.parse_args(argv)
 
-    theme_key = arguments.theme if arguments.theme in theme.PALETTES else theme.DEFAULT_THEME
+    theme_key = theme.resolve_theme_key(arguments.theme)
     if arguments.check:
         run_check(theme_key, arguments.width, arguments.height)
     else:

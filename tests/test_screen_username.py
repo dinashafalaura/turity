@@ -39,7 +39,6 @@ from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import (
     INPUT_LABEL,
     TOP_BAR_LEFT,
     build_screen,
-    make_screen_console,
     run_screen_username,
 )
 from turity.shared.database.storage import DEFAULT_CONFIG
@@ -213,7 +212,8 @@ class TestScreenRendering(unittest.TestCase):
         height: int = 34,
         theme_key: str = "dark",
     ) -> tuple[str, str]:
-        console = make_screen_console(
+        # Updated for R2 shared-UI consolidation: use shared theme.make_console.
+        console = make_console(
             theme_key,
             width=width,
             height=height,
@@ -268,11 +268,10 @@ class TestScreenRendering(unittest.TestCase):
                     f"Missing Doto row {banner_row!r} at {width}x{height}",
                 )
 
-            if width >= 88:
-                self.assertIn(CARD_FOOTER_NOTE, text)
-            else:
-                self.assertIn("Saved locally to ~/.turity/config.json (.strip()", text)
-                self.assertIn("sanitized)", text)
+            # Updated per R3 Open Decision #2: actual codebase filename (configs.json)
+            # replaces Figma's ~/.turity/config.json and fits on 1 row at 100x34 & 80x24.
+            self.assertIn(CARD_FOOTER_NOTE, text)
+            self.assertIn("configs.json", text)
 
             # Literal hero title (not letter-spaced)
             self.assertNotIn("W E L C O M E", text)
