@@ -25,20 +25,16 @@ from turity.features.setup_wizard.logic.screenUsernameLogic.username_logic impor
     SUNDANESE_JAVANESE_NAMES,
     load_initial_state,
     random_default_username,
-    resolve_theme_key,
     sanitize_username,
     validate_username,
 )
 from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import (
-    BOTTOM_BAR_LEFT,
     CARD_FOOTER_NOTE,
     HERO_SUBTITLE,
     HERO_TITLE,
     INPUT_HINT,
     INPUT_LABEL,
-    TOP_BAR_LEFT,
     build_screen,
-    make_screen_console,
     run_screen_username,
 )
 from turity.shared.database import DEFAULT_CONFIG
@@ -109,14 +105,6 @@ class TestUsernameLogic(TempDatabaseMixin, unittest.TestCase):
             self.assertEqual(username, "Budi")
             self.assertEqual(theme_key, "light")
 
-    def test_resolve_theme_key_maps_display_names_and_fallbacks(self) -> None:
-        self.assertEqual(resolve_theme_key("Dark"), "dark")
-        self.assertEqual(resolve_theme_key("Light"), "light")
-        self.assertEqual(resolve_theme_key("Dark Inverted"), "dark_inverted")
-        self.assertEqual(resolve_theme_key("Light Inverted"), "light_inverted")
-        self.assertEqual(resolve_theme_key("unknown"), "dark")
-        self.assertEqual(resolve_theme_key(None), "dark")
-
     def test_sanitize_and_validate_username(self) -> None:
         self.assertEqual(sanitize_username("  Asep  "), "Asep")
         self.assertEqual(sanitize_username(None), "")
@@ -133,11 +121,11 @@ class TestUsernameLogic(TempDatabaseMixin, unittest.TestCase):
             self.assertEqual(cleaned, expected)
             self.assertEqual(err, "")
 
-        for invalid_raw in ("", "   ", "\t\n", None):
-            ok, cleaned, err = validate_username(invalid_raw)
-            self.assertFalse(ok)
-            self.assertEqual(cleaned, "")
-            self.assertEqual(err, "Username cannot be empty.")
+        for empty_raw in ("", "   ", "\t\n", None):
+            ok, cleaned, err = validate_username(empty_raw)
+            self.assertTrue(ok)
+            self.assertIn(cleaned, SUNDANESE_JAVANESE_NAMES)
+            self.assertEqual(err, "")
 
         for ctrl_raw in ("bad\x00name", "asep\x85budi", "budi\x9bname", "asep\x7f"):
             ok, _, err = validate_username(ctrl_raw)
@@ -155,7 +143,7 @@ class TestScreenRendering(unittest.TestCase):
         height: int = 34,
         theme_key: str = "dark",
     ) -> tuple[str, str]:
-        console = make_screen_console(
+        console = make_console(
             theme_key,
             width=width,
             height=height,
@@ -183,16 +171,14 @@ class TestScreenRendering(unittest.TestCase):
             self.assertEqual(len(lines), height)
 
             for expected in (
-                TOP_BAR_LEFT,
-                "■ TURITY · v1.0",
+                            "■ TURITY · v1.0",
                 "■ ■ ■ ■ ■",
                 HERO_SUBTITLE,
                 INPUT_LABEL,
                 "> Asep █",
                 INPUT_HINT,
                 "  Next  [Enter]  ",
-                BOTTOM_BAR_LEFT,
-                WIZARD_FOOTER_RIGHT,
+                            WIZARD_FOOTER_RIGHT,
                 "┌",
                 "└",
             ):
@@ -210,11 +196,7 @@ class TestScreenRendering(unittest.TestCase):
                     f"Missing Doto row {banner_row!r} at {width}x{height}",
                 )
 
-            if width >= 88:
-                self.assertIn(CARD_FOOTER_NOTE, text)
-            else:
-                self.assertIn("Saved locally to ~/.turity/config.json (.strip()", text)
-                self.assertIn("sanitized)", text)
+            self.assertIn(CARD_FOOTER_NOTE, text)
 
             # Literal hero title (not letter-spaced)
             self.assertNotIn("W E L C O M E", text)
@@ -322,7 +304,7 @@ class TestScreenRendering(unittest.TestCase):
 
 
 class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
-    def test_keystroke_flow_invalid_then_valid_case_preserved(self) -> None:
+    def test_keystroke_flow_clear_then_type_preserves_case(self) -> None:
         tmpdir, cfg = self.make_temp_dbs(
             config_username="Dina",
         )
@@ -335,7 +317,6 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                     "\x7f",
                     "\x7f",
                     "\x7f",
-                    "\r",
                     "\x1b[A",
                     " ",
                     " ",
@@ -358,9 +339,19 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                 key_reader=lambda: next(keys),
             )
             self.assertEqual(result, "Budi_01")
-            rendered = console.export_text()
-            self.assertIn("Username cannot be empty.", rendered)
 
+
+    def test_enter_on_empty_field_returns_random_default_name(self) -> None:
+        tmpdir, cfg = self.make_temp_dbs(config_username="Asep")
+        with tmpdir:
+            keys = iter(["\x15", "\r"])
+            console = Console(width=100, height=34, record=True, file=io.StringIO())
+            result = run_screen_username(
+                console=console,
+                config_path=cfg,
+                key_reader=lambda: next(keys),
+            )
+            self.assertIn(result, SUNDANESE_JAVANESE_NAMES)
 
     def test_ctrl_c_aborts_without_modifying_json(self) -> None:
         tmpdir, cfg = self.make_temp_dbs(

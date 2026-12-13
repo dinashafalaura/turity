@@ -1,12 +1,3 @@
-"""Full-screen frame used by every view: header bar, body, footer key hints.
-
-    [H] History        ■ TURITY · v1.0 · /workspace/app        Settings [?]
-    ────────────────────────────────────────────────────────────────────────
-                                  body
-    ────────────────────────────────────────────────────────────────────────
-    Enter Start   ·   H History   ·   ? Settings     TURITY TUI · LOCAL-FIRST
-"""
-
 from __future__ import annotations
 
 from rich import box
@@ -104,7 +95,11 @@ def main_header(*details, history_disabled=False):
 
 def wizard_header(step, total, *, compact=False):
     """Header of the first-time setup wizard."""
-    caption = f"STEP {step} / {total}" if compact else f"FIRST-TIME SETUP  ·  STEP {step} / {total}"
+    caption = (
+        f"STEP {step} / {total}"
+        if compact
+        else f"FIRST-TIME SETUP  ·  STEP {step} / {total}"
+    )
     left = Text(caption, style="t.muted")
     return header(left, brand(), step_dots(step, total))
 
