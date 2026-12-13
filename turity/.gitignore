@@ -1,0 +1,15 @@
+@'
+# Virtual environment
+bin/
+include/
+lib/
+lib64/
+Lib/
+Scripts/
+pyvenv.cfg
+share/
+
+# Python cache
+__pycache__/
+*.py[cod]
+'@ | Set-Content .\turity\.gitignore
