@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "username": "eja",
-  "theme": "Light",
+  "theme": "Dark",
   "ai_engine": "local",
   "model": "qwen2.5-coder-0.5b",
   "api_provider": "claude",

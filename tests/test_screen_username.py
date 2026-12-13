@@ -21,7 +21,7 @@ from unittest.mock import patch
 from rich.cells import cell_len
 from rich.console import Console
 
-from turity.features.setup_wizard.logic.screenUsernameLogic.username_logic import (
+from turity.features.setup_wizard.ui.screenUsernameInput.logic.screenUsernameLogic.username_logic import (
     SUNDANESE_JAVANESE_NAMES,
     load_initial_state,
     random_default_username,
@@ -41,7 +41,7 @@ from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import (
     build_screen,
     run_screen_username,
 )
-from turity.shared.database.storage import DEFAULT_CONFIG
+from turity.shared.database import DEFAULT_CONFIG
 from turity.shared.fonts import (
     FONT_FILES,
     check_bundled_fonts,

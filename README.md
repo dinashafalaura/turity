@@ -36,7 +36,7 @@ turity/
 └── shared/             Code shared across features
     ├── assets/fonts/   Bundled SIL OFL Doto & JetBrains Mono .ttf files
     ├── ui/             Design system: theme, layout, components (incl. doto_title), keys, demo
-    ├── database/       configs.json, history.csv, storage.py
+    ├── database/       configs.json, history.csv, config_storage.py, history_storage.py
     ├── constants.py    App name, severities, themes, limits
     ├── fonts.py        Shared font paths (for fpdf2) & --install CLI
     └── reportResult/   Sample generated reports

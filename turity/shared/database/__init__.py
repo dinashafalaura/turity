@@ -11,27 +11,30 @@ Import from here instead of opening the files directly:
         ...
 """
 
-from turity.shared.database.storage import (
+from turity.shared.database.common import (
     CONFIG_PATH,
     DATABASE_DIR,
-    DEFAULT_CONFIG,
-    HISTORY_COLUMNS,
     HISTORY_PATH,
-    INT_COLUMNS,
+)
+from turity.shared.database.config_storage import (
+    DEFAULT_CONFIG,
     PROVIDERS,
-    append_history,
     enabled_languages,
-    ensure_database,
-    find_history,
     load_config,
-    next_scan_id,
-    read_history,
-    reset_database,
     save_config,
-    set_history_pdf,
     update_config,
     validate_config,
 )
+from turity.shared.database.history_storage import (
+    HISTORY_COLUMNS,
+    INT_COLUMNS,
+    append_history,
+    find_history,
+    next_scan_id,
+    read_history,
+    set_history_pdf,
+)
+from turity.shared.database.lifecycle import ensure_database, reset_database
 
 __all__ = [
     "CONFIG_PATH",

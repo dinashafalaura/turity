@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from rich.align import Align
 from rich.console import Console, Group
@@ -13,7 +13,7 @@ from rich.layout import Layout
 from rich.text import Text
 from rich.theme import Theme
 
-from turity.features.setup_wizard.logic.screenUsernameLogic.username_logic import (
+from turity.features.setup_wizard.ui.screenUsernameInput.logic.screenUsernameLogic.username_logic import (
     load_initial_state,
     save_username,
     validate_username,
@@ -23,9 +23,7 @@ from turity.shared.ui import components, keys, layout, theme
 
 STEP = 1
 HERO_TITLE = "WELCOME TO TURITY"
-HERO_SUBTITLE = (
-    "Step 1 of 5  —  Enter your username for scan history and PDF reports."
-)
+HERO_SUBTITLE = "Step 1 of 5  —  Enter your username for scan history and PDF reports."
 TOP_BAR_LEFT = "FIRST-TIME SETUP  ·  STEP 1 / 5"
 CARD_FOOTER_NOTE = "Saved locally to configs.json (.strip() sanitized)"
 BOTTOM_BAR_HINTS = [("Enter", "Continue"), ("Ctrl+C", "Exit Setup")]
@@ -132,9 +130,7 @@ def run_screen_username(
         current_value = (
             str(initial_username) if initial_username is not None else loaded_username
         )
-        active_console = (
-            make_screen_console(theme_key) if console is None else console
-        )
+        active_console = make_screen_console(theme_key) if console is None else console
         _ensure_console_theme(active_console, theme_key)
 
         error: str | None = None

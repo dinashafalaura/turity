@@ -1,6 +1,6 @@
 """Logic untuk fitur Settings — membaca, memvalidasi, dan menyimpan perubahan konfigurasi.
 
-Semua operasi disk dilakukan melalui shared.database (storage.py) agar format
+Semua operasi disk dilakukan melalui shared.database (config_storage.py) agar format
 file hanya ada di satu tempat. Modul ini hanya bertugas memproses data sebelum
 dan sesudah masuk ke storage.
 """

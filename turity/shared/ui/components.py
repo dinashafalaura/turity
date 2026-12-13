@@ -20,7 +20,7 @@ finding (dict), produced by the analyzer, used by findings and report:
         "recommendation": ["Replace f-string ...", "Select only ..."],
     }
 
-history record (dict), see shared/database/storage.py.
+history record (dict), see shared/database/history_storage.py.
 """
 
 from __future__ import annotations
