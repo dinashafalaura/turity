@@ -27,7 +27,6 @@ from turity.features.setup_wizard.logic.screenUsernameLogic.username_logic impor
     random_default_username,
     resolve_theme_key,
     sanitize_username,
-    save_username,
     validate_username,
 )
 from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import (
@@ -57,28 +56,24 @@ from turity.shared.ui.theme import make_console
 
 
 class TempDatabaseMixin:
-    """Create isolated temporary copies of configs.json and setupWizard.json."""
+    """Create isolated temporary copies of configs.json."""
 
     def make_temp_dbs(
         self,
         *,
         config_username: str = "Dina",
-        wizard_username: str = "Dina",
         theme: str = "Dark",
-    ) -> tuple[tempfile.TemporaryDirectory[str], Path, Path]:
+    ) -> tuple[tempfile.TemporaryDirectory[str], Path]:
         tmpdir = tempfile.TemporaryDirectory()
         root = Path(tmpdir.name)
         config_path = root / "configs.json"
-        wizard_path = root / "setupWizard.json"
 
         config_payload = copy.deepcopy(DEFAULT_CONFIG)
         config_payload["username"] = config_username
         config_payload["theme"] = theme
         config_path.write_text(json.dumps(config_payload, indent=2), encoding="utf-8")
 
-        wizard_payload = {"username": wizard_username, "theme": theme, "extra": 42}
-        wizard_path.write_text(json.dumps(wizard_payload, indent=2), encoding="utf-8")
-        return tmpdir, config_path, wizard_path
+        return tmpdir, config_path
 
 
 class TestUsernameLogic(TempDatabaseMixin, unittest.TestCase):
@@ -91,40 +86,26 @@ class TestUsernameLogic(TempDatabaseMixin, unittest.TestCase):
 
     def test_load_initial_state_replaces_dina_or_empty_with_sundanese_javanese(self) -> None:
         for legacy in ("Dina", "dina", "", "   "):
-            tmpdir, cfg, wiz = self.make_temp_dbs(
+            tmpdir, cfg = self.make_temp_dbs(
                 config_username=legacy,
-                wizard_username=legacy,
                 theme="Dark",
             )
             with tmpdir:
                 username, theme_key = load_initial_state(
                     config_path=cfg,
-                    wizard_path=wiz,
                     rng=random.Random(7),
                 )
                 self.assertIn(username, SUNDANESE_JAVANESE_NAMES)
                 self.assertNotEqual(username.lower(), "dina")
                 self.assertEqual(theme_key, "dark")
 
-    def test_load_initial_state_whitespace_in_config_falls_back_to_wizard(self) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
-            config_username="   ",
-            wizard_username="Joko",
-            theme="Dark",
-        )
-        with tmpdir:
-            username, theme_key = load_initial_state(config_path=cfg, wizard_path=wiz)
-            self.assertEqual(username, "Joko")
-            self.assertEqual(theme_key, "dark")
-
     def test_load_initial_state_preserves_valid_existing_username(self) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Budi",
-            wizard_username="Budi",
             theme="Light",
         )
         with tmpdir:
-            username, theme_key = load_initial_state(config_path=cfg, wizard_path=wiz)
+            username, theme_key = load_initial_state(config_path=cfg)
             self.assertEqual(username, "Budi")
             self.assertEqual(theme_key, "light")
 
@@ -162,45 +143,6 @@ class TestUsernameLogic(TempDatabaseMixin, unittest.TestCase):
             ok, _, err = validate_username(ctrl_raw)
             self.assertFalse(ok, repr(ctrl_raw))
             self.assertIn("control characters", err)
-
-    def test_save_username_persists_both_json_files_and_preserves_other_keys(self) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
-            config_username="Dina",
-            wizard_username="Dina",
-            theme="Dark",
-        )
-        with tmpdir:
-            fake_home = Path(tmpdir.name) / "fake_home"
-            with patch("pathlib.Path.home", return_value=fake_home):
-                saved = save_username("  Asep  ", config_path=cfg, wizard_path=wiz)
-
-            self.assertEqual(saved, "Asep")
-            self.assertFalse((fake_home / ".turity").exists())
-
-            cfg_data = json.loads(cfg.read_text(encoding="utf-8"))
-            wiz_data = json.loads(wiz.read_text(encoding="utf-8"))
-            self.assertEqual(cfg_data["username"], "Asep")
-            self.assertEqual(cfg_data["theme"], "Dark")
-            self.assertEqual(cfg_data["ai_engine"], "local")
-            self.assertIn(".py", cfg_data["languages"])
-            self.assertEqual(wiz_data["username"], "Asep")
-            self.assertEqual(wiz_data["theme"], "Dark")
-            self.assertEqual(wiz_data["extra"], 42)
-            self.assertFalse(cfg.with_name(cfg.name + ".tmp").exists())
-            self.assertFalse(wiz.with_name(wiz.name + ".tmp").exists())
-
-    def test_save_username_rejects_invalid_without_modifying_files(self) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
-            config_username="Ujang",
-            wizard_username="Ujang",
-        )
-        with tmpdir:
-            before_cfg = cfg.read_text(encoding="utf-8")
-            before_wiz = wiz.read_text(encoding="utf-8")
-            with self.assertRaises(ValueError):
-                save_username("   ", config_path=cfg, wizard_path=wiz)
-            self.assertEqual(cfg.read_text(encoding="utf-8"), before_cfg)
-            self.assertEqual(wiz.read_text(encoding="utf-8"), before_wiz)
 
 
 class TestScreenRendering(unittest.TestCase):
@@ -381,9 +323,8 @@ class TestScreenRendering(unittest.TestCase):
 
 class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
     def test_keystroke_flow_invalid_then_valid_case_preserved(self) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Dina",
-            wizard_username="Dina",
         )
         with tmpdir:
             # Clear pre-filled "Asep" via 4 backspaces, hit Enter (invalid),
@@ -413,7 +354,6 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             result = run_screen_username(
                 console=console,
                 config_path=cfg,
-                wizard_path=wiz,
                 initial_username="Asep",
                 key_reader=lambda: next(keys),
             )
@@ -421,35 +361,26 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             rendered = console.export_text()
             self.assertIn("Username cannot be empty.", rendered)
 
-            cfg_data = json.loads(cfg.read_text(encoding="utf-8"))
-            wiz_data = json.loads(wiz.read_text(encoding="utf-8"))
-            self.assertEqual(cfg_data["username"], "Budi_01")
-            self.assertEqual(wiz_data["username"], "Budi_01")
 
     def test_ctrl_c_aborts_without_modifying_json(self) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Joko",
-            wizard_username="Joko",
         )
         with tmpdir:
             before_cfg = cfg.read_text(encoding="utf-8")
-            before_wiz = wiz.read_text(encoding="utf-8")
             keys = iter(["X", "\x03"])
             console = Console(width=100, height=34, record=True, file=io.StringIO())
             result = run_screen_username(
                 console=console,
                 config_path=cfg,
-                wizard_path=wiz,
                 key_reader=lambda: next(keys),
             )
             self.assertIsNone(result)
             self.assertEqual(cfg.read_text(encoding="utf-8"), before_cfg)
-            self.assertEqual(wiz.read_text(encoding="utf-8"), before_wiz)
 
     def test_non_tty_fallback_invalid_then_valid_and_eof(self) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Dina",
-            wizard_username="Dina",
         )
         with tmpdir:
             console = Console(width=80, height=24, record=True, file=io.StringIO())
@@ -458,18 +389,9 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                 result = run_screen_username(
                     console=console,
                     config_path=cfg,
-                    wizard_path=wiz,
                 )
             self.assertEqual(result, "luthfi.dev")
             self.assertIn("Username cannot be empty.", console.export_text())
-            self.assertEqual(
-                json.loads(cfg.read_text(encoding="utf-8"))["username"],
-                "luthfi.dev",
-            )
-            self.assertEqual(
-                json.loads(wiz.read_text(encoding="utf-8"))["username"],
-                "luthfi.dev",
-            )
 
             # EOF leaves JSON untouched and returns None
             eof_console = Console(width=80, height=24, record=True, file=io.StringIO())
@@ -477,20 +399,14 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                 eof_res = run_screen_username(
                     console=eof_console,
                     config_path=cfg,
-                    wizard_path=wiz,
                 )
             self.assertIsNone(eof_res)
-            self.assertEqual(
-                json.loads(cfg.read_text(encoding="utf-8"))["username"],
-                "luthfi.dev",
-            )
 
     def test_real_pty_subprocess_e2e(self) -> None:
         import time
 
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Dina",
-            wizard_username="Dina",
         )
         with tmpdir:
             repo_root = Path(__file__).resolve().parents[1]
@@ -498,7 +414,7 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             script = (
                 "from pathlib import Path; "
                 "from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import run_screen_username; "
-                f"res = run_screen_username(config_path=Path({str(cfg)!r}), wizard_path=Path({str(wiz)!r})); "
+                f"res = run_screen_username(config_path=Path({str(cfg)!r})); "
                 "print('RESULT=' + repr(res))"
             )
             proc = subprocess.Popen(
@@ -562,21 +478,12 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             self.assertIn(HERO_SUBTITLE, pty_text)
             self.assertIn("Username cannot be empty.", pty_text)
             self.assertIn("RESULT='Cecep'", pty_text)
-            self.assertEqual(
-                json.loads(cfg.read_text(encoding="utf-8"))["username"],
-                "Cecep",
-            )
-            self.assertEqual(
-                json.loads(wiz.read_text(encoding="utf-8"))["username"],
-                "Cecep",
-            )
 
     def test_real_pty_ignores_modified_csi_mouse_and_bracketed_paste(self) -> None:
         import time
 
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Dina",
-            wizard_username="Dina",
         )
         with tmpdir:
             repo_root = Path(__file__).resolve().parents[1]
@@ -584,7 +491,7 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             script = (
                 "from pathlib import Path; "
                 "from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import run_screen_username; "
-                f"res = run_screen_username(config_path=Path({str(cfg)!r}), wizard_path=Path({str(wiz)!r})); "
+                f"res = run_screen_username(config_path=Path({str(cfg)!r})); "
                 "print('RESULT=' + repr(res))"
             )
             proc = subprocess.Popen(
@@ -654,19 +561,10 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
 
             pty_text = b"".join(output_chunks).decode("utf-8", errors="replace")
             self.assertIn("RESULT='ReZa'", pty_text)
-            self.assertEqual(
-                json.loads(cfg.read_text(encoding="utf-8"))["username"],
-                "ReZa",
-            )
-            self.assertEqual(
-                json.loads(wiz.read_text(encoding="utf-8"))["username"],
-                "ReZa",
-            )
 
     def test_prethemed_shared_console_receives_figma_styles_and_filters_c1(self) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Dina",
-            wizard_username="Dina",
         )
         with tmpdir:
             con = make_console("dark")
@@ -678,7 +576,6 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             result = run_screen_username(
                 console=con,
                 config_path=cfg,
-                wizard_path=wiz,
                 key_reader=lambda: next(keys),
             )
             self.assertEqual(result, "Asep")
@@ -689,13 +586,11 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
     def test_keyboard_interrupt_inside_layout_show_returns_none_without_writing_json(
         self,
     ) -> None:
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Joko",
-            wizard_username="Joko",
         )
         with tmpdir:
             before_cfg = cfg.read_text(encoding="utf-8")
-            before_wiz = wiz.read_text(encoding="utf-8")
 
             # 1) Interactive key loop
             con_key = Console(width=100, height=34, record=True, file=io.StringIO())
@@ -706,7 +601,6 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                 res_key = run_screen_username(
                     console=con_key,
                     config_path=cfg,
-                    wizard_path=wiz,
                     key_reader=lambda: "a",
                 )
             self.assertIsNone(res_key)
@@ -723,30 +617,26 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                 res_line = run_screen_username(
                     console=con_line,
                     config_path=cfg,
-                    wizard_path=wiz,
                 )
             self.assertIsNone(res_line)
             self.assertEqual(cfg.read_text(encoding="utf-8"), before_cfg)
-            self.assertEqual(wiz.read_text(encoding="utf-8"), before_wiz)
 
     def test_controlling_pty_rapid_typing_and_ctrl_c_exits_130_without_traceback(
         self,
     ) -> None:
         import time
 
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Joko",
-            wizard_username="Joko",
         )
         with tmpdir:
             repo_root = Path(__file__).resolve().parents[1]
             before_cfg = cfg.read_text(encoding="utf-8")
-            before_wiz = wiz.read_text(encoding="utf-8")
 
             script = (
                 "from pathlib import Path; "
                 "from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import run_screen_username; "
-                f"res = run_screen_username(config_path=Path({str(cfg)!r}), wizard_path=Path({str(wiz)!r})); "
+                f"res = run_screen_username(config_path=Path({str(cfg)!r})); "
                 "raise SystemExit(0 if res is not None else 130)"
             )
 
@@ -797,14 +687,12 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                 self.assertNotIn("Traceback", out, f"Trial {trial} had traceback")
                 self.assertNotIn("KeyboardInterrupt", out, f"Trial {trial} leaked KeyboardInterrupt")
                 self.assertEqual(cfg.read_text(encoding="utf-8"), before_cfg)
-                self.assertEqual(wiz.read_text(encoding="utf-8"), before_wiz)
 
     def test_real_pty_ignores_invalid_non_utf8_byte_and_long_csi_sequence(self) -> None:
         import time
 
-        tmpdir, cfg, wiz = self.make_temp_dbs(
+        tmpdir, cfg = self.make_temp_dbs(
             config_username="Dina",
-            wizard_username="Dina",
         )
         with tmpdir:
             repo_root = Path(__file__).resolve().parents[1]
@@ -812,7 +700,7 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             script = (
                 "from pathlib import Path; "
                 "from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import run_screen_username; "
-                f"res = run_screen_username(config_path=Path({str(cfg)!r}), wizard_path=Path({str(wiz)!r})); "
+                f"res = run_screen_username(config_path=Path({str(cfg)!r})); "
                 "print('RESULT=' + repr(res))"
             )
             proc = subprocess.Popen(
@@ -877,14 +765,6 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
 
             pty_text = b"".join(output_chunks).decode("utf-8", errors="replace")
             self.assertIn("RESULT='Asep_ok'", pty_text)
-            self.assertEqual(
-                json.loads(cfg.read_text(encoding="utf-8"))["username"],
-                "Asep_ok",
-            )
-            self.assertEqual(
-                json.loads(wiz.read_text(encoding="utf-8"))["username"],
-                "Asep_ok",
-            )
 
 
 class TestTypographyAndFonts(unittest.TestCase):

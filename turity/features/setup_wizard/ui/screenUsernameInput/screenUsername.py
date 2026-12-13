@@ -27,7 +27,6 @@ from rich.theme import Theme
 
 from turity.features.setup_wizard.logic.screenUsernameLogic.username_logic import (
     load_initial_state,
-    save_username,
     validate_username,
 )
 from turity.shared.constants import APP_NAME, APP_VERSION
@@ -529,7 +528,6 @@ def _run_line_fallback(
     *,
     theme_key: str,
     config_path: Path | None,
-    wizard_path: Path | None,
 ) -> str | None:
     """Line-buffered fallback for non-TTY stdin when raw key reading is unavailable."""
     error: str | None = None
@@ -555,11 +553,7 @@ def _run_line_fallback(
             if not ok:
                 error = validation_error
                 continue
-            return save_username(
-                cleaned,
-                config_path=config_path,
-                wizard_path=wizard_path,
-            )
+            return cleaned
     except KeyboardInterrupt:
         return None
 
@@ -570,7 +564,6 @@ def _run_key_loop(
     *,
     theme_key: str,
     config_path: Path | None,
-    wizard_path: Path | None,
     read_fn: Callable[[], str],
     fallback_on_termios_error: bool,
 ) -> str | None:
@@ -604,7 +597,6 @@ def _run_key_loop(
                         current_value,
                         theme_key=theme_key,
                         config_path=config_path,
-                        wizard_path=wizard_path,
                     )
                 raise
 
@@ -619,11 +611,7 @@ def _run_key_loop(
                 if not ok:
                     error = validation_error
                     continue
-                return save_username(
-                    cleaned,
-                    config_path=config_path,
-                    wizard_path=wizard_path,
-                )
+                return cleaned
 
             if _is_backspace_key(pressed):
                 current_value = current_value[:-1]
@@ -651,7 +639,6 @@ def _run_key_loop(
 def run_screen_username(
     console: Console | None = None,
     config_path: Path | None = None,
-    wizard_path: Path | None = None,
     initial_username: str | None = None,
     key_reader: Callable[[], str] | None = None,
 ) -> str | None:
@@ -663,7 +650,6 @@ def run_screen_username(
     try:
         loaded_username, theme_key = load_initial_state(
             config_path=config_path,
-            wizard_path=wizard_path,
         )
         current_value = (
             str(initial_username) if initial_username is not None else loaded_username
@@ -680,7 +666,6 @@ def run_screen_username(
                 current_value,
                 theme_key=theme_key,
                 config_path=config_path,
-                wizard_path=wizard_path,
                 read_fn=key_reader,
                 fallback_on_termios_error=False,
             )
@@ -697,7 +682,6 @@ def run_screen_username(
                 current_value,
                 theme_key=theme_key,
                 config_path=config_path,
-                wizard_path=wizard_path,
             )
 
         try:
@@ -709,7 +693,6 @@ def run_screen_username(
                 current_value,
                 theme_key=theme_key,
                 config_path=config_path,
-                wizard_path=wizard_path,
             )
 
         try:
@@ -721,14 +704,12 @@ def run_screen_username(
                     current_value,
                     theme_key=theme_key,
                     config_path=config_path,
-                    wizard_path=wizard_path,
                 )
             return _run_key_loop(
                 console,
                 current_value,
                 theme_key=theme_key,
                 config_path=config_path,
-                wizard_path=wizard_path,
                 read_fn=lambda: _read_raw_key_from_fd(stdin_fd),
                 fallback_on_termios_error=True,
             )

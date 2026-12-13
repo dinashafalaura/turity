@@ -22,7 +22,7 @@ def run_setup_wizard(
             # Esc di layar tema → kembali ke username
             continue
 
-        print(f"{username} dan {theme_name}")
+        database.update_config({"username": username, "theme": theme_name})
         return {
             "username": username,
             "theme": theme_name,
