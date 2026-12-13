@@ -235,12 +235,17 @@ def resolve_doto_mode(
 ) -> str:
     """Return the concrete rendering mode (`halfblock`, `quadrant`, `braille`, `plain`)."""
     if mode not in VALID_MODES:
-        raise ValueError(f"Unsupported Doto mode {mode!r}. Expected one of {VALID_MODES}")
+        raise ValueError(
+            f"Unsupported Doto mode {mode!r}. Expected one of {VALID_MODES}"
+        )
     cleaned = " ".join(text.upper().split())
     if not cleaned:
         return "plain"
     if mode != "auto":
-        if max_width is not None and _max_line_len(_render_fixed_mode(cleaned, mode)) > max_width:
+        if (
+            max_width is not None
+            and _max_line_len(_render_fixed_mode(cleaned, mode)) > max_width
+        ):
             return "plain"
         return mode
 

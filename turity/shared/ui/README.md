@@ -87,59 +87,59 @@ frame = layout.wizard_screen(
 
 ### Teks dan container
 
-| Komponen | Kegunaan |
-|---|---|
-| `doto_title(text, subtitle=None, max_width=..., mode="auto")` | Judul display besar bergaya pixel-matrix `Doto` (`5x7` Half-Block / Quadrant) sesuai Figma |
-| `title(text, subtitle=None, spaced=True, trailing_blank=True)` | Judul teks 1 baris di tengah (`spaced=False` untuk uppercase rapat) |
-| `label(text, extra=None)` | Label bagian kecil |
-| `section_header(left, right=None)` | Label kiri + hint kanan |
-| `card(*body, heading=None, hint=None, header_title=None, header_hint=None, padding=(1, 2))` | Panel monokrom utama; mendukung header strip penuh `#222224` (`header_title`) |
-| `modal(heading, *body, buttons=None)` | Dialog di tengah |
-| `kv_grid(pairs, columns=2)` | Grid label/value untuk metadata |
-| `banner(message, tone=..., title=..., hint=..., flat=False)` | Strip status info/success/warning/error (`flat=True` tanpa border) |
-| `empty_state(message, hint=None)` | Pesan kosong di tengah |
+| Komponen                                                                                    | Kegunaan                                                                                   |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `doto_title(text, subtitle=None, max_width=..., mode="auto")`                               | Judul display besar bergaya pixel-matrix `Doto` (`5x7` Half-Block / Quadrant) sesuai Figma |
+| `title(text, subtitle=None, spaced=True, trailing_blank=True)`                              | Judul teks 1 baris di tengah (`spaced=False` untuk uppercase rapat)                        |
+| `label(text, extra=None)`                                                                   | Label bagian kecil                                                                         |
+| `section_header(left, right=None)`                                                          | Label kiri + hint kanan                                                                    |
+| `card(*body, heading=None, hint=None, header_title=None, header_hint=None, padding=(1, 2))` | Panel monokrom utama; mendukung header strip penuh `#222224` (`header_title`)              |
+| `modal(heading, *body, buttons=None)`                                                       | Dialog di tengah                                                                           |
+| `kv_grid(pairs, columns=2)`                                                                 | Grid label/value untuk metadata                                                            |
+| `banner(message, tone=..., title=..., hint=..., flat=False)`                                | Strip status info/success/warning/error (`flat=True` tanpa border)                         |
+| `empty_state(message, hint=None)`                                                           | Pesan kosong di tengah                                                                     |
 
 ### Input, tombol, dan pemilih
 
-| Komponen | Kegunaan |
-|---|---|
+| Komponen                                                                                 | Kegunaan                                                                                   |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `input_field(value, heading=..., masked=..., placeholder=..., state=..., max_width=...)` | Kotak input 4 state (`default`, `focused`, `disabled`, `error`) dengan left-truncation `…` |
-| `button(text, key=None, primary=False, disabled=False, variant=None, compact=False)` | Tombol Primary (solid `#FF0000`) / Secondary (border `#8A8A90`) |
-| `button_row(buttons, note=None)` | Baris tombol rata kanan + catatan opsional di kiri |
-| `theme_preview(theme_key, selected=False)` | Kartu mini preview tema dalam warna tema aslinya |
-| `theme_grid(selected_key, compact=False)` | Grid 2×2 preview tema (otomatis fallback ke `choice_row` saat `compact=True`) |
-| `permission_row(heading, description, tag="REQUIRED", ok=None)` | Baris izin setup step 5 dengan flat pill badge |
-| `summary_bar(items, tag=None, label_text="SUMMARY", tone="info", boxed=True)` | Ringkasan satu baris (dengan kotak `#141416` saat `boxed=True`) |
-| `choice_row(options, selected)` | Pilihan horizontal |
-| `numbered_choice(options, selected)` | `1: LOW  2: MEDIUM ✓ ...` |
-| `radio(text, active, sub=None)` | Radio button |
-| `checkbox_item(heading, description, tag, checked)` | Baris izin dengan checkbox |
-| `option_row(option, selected=False)` | Satu baris model/provider |
-| `option_list(options, selected_index=..., max_rows=..., heading=...)` | Daftar model yang bisa scroll |
-| `setting_row(label, control, description=..., selected=...)` | Satu baris Settings |
-| `provider_tabs(providers, selected_index=0)` | Tab Claude/ChatGPT/DeepSeek/Gemini |
+| `button(text, key=None, primary=False, disabled=False, variant=None, compact=False)`     | Tombol Primary (solid `#FF0000`) / Secondary (border `#8A8A90`)                            |
+| `button_row(buttons, note=None)`                                                         | Baris tombol rata kanan + catatan opsional di kiri                                         |
+| `theme_preview(theme_key, selected=False)`                                               | Kartu mini preview tema dalam warna tema aslinya                                           |
+| `theme_grid(selected_key, compact=False)`                                                | Grid 2×2 preview tema (otomatis fallback ke `choice_row` saat `compact=True`)              |
+| `permission_row(heading, description, tag="REQUIRED", ok=None)`                          | Baris izin setup step 5 dengan flat pill badge                                             |
+| `summary_bar(items, tag=None, label_text="SUMMARY", tone="info", boxed=True)`            | Ringkasan satu baris (dengan kotak `#141416` saat `boxed=True`)                            |
+| `choice_row(options, selected)`                                                          | Pilihan horizontal                                                                         |
+| `numbered_choice(options, selected)`                                                     | `1: LOW  2: MEDIUM ✓ ...`                                                                  |
+| `radio(text, active, sub=None)`                                                          | Radio button                                                                               |
+| `checkbox_item(heading, description, tag, checked)`                                      | Baris izin dengan checkbox                                                                 |
+| `option_row(option, selected=False)`                                                     | Satu baris model/provider                                                                  |
+| `option_list(options, selected_index=..., max_rows=..., heading=...)`                    | Daftar model yang bisa scroll                                                              |
+| `setting_row(label, control, description=..., selected=...)`                             | Satu baris Settings                                                                        |
+| `provider_tabs(providers, selected_index=0)`                                             | Tab Claude/ChatGPT/DeepSeek/Gemini                                                         |
 
 ### Severity, status, dan temuan
 
-| Komponen | Kegunaan |
-|---|---|
-| `badge(label_text, long=False, variant=None)` | Flat borderless pill (`REQUIRED`, `ELEVATED`, `DONE`, `PASS`, `IDLE`, `ERR`, `CRITICAL`..`LOW`) |
-| `severity_summary(counts)` | `2 CRIT · 4 HIGH · ...` |
-| `count_severities(findings)` | Hitung per severity |
-| `finding_row(finding, selected=False)` | Satu baris daftar temuan |
-| `finding_list(findings, selected_index, max_rows=...)` | Panel kiri layar 03 |
-| `code_block(lines, start_line, flagged=..., fixed=...)` | Snippet dengan nomor baris |
-| `finding_detail(finding, theme_key)` | Panel kanan layar 03 |
+| Komponen                                                | Kegunaan                                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `badge(label_text, long=False, variant=None)`           | Flat borderless pill (`REQUIRED`, `ELEVATED`, `DONE`, `PASS`, `IDLE`, `ERR`, `CRITICAL`..`LOW`) |
+| `severity_summary(counts)`                              | `2 CRIT · 4 HIGH · ...`                                                                         |
+| `count_severities(findings)`                            | Hitung per severity                                                                             |
+| `finding_row(finding, selected=False)`                  | Satu baris daftar temuan                                                                        |
+| `finding_list(findings, selected_index, max_rows=...)`  | Panel kiri layar 03                                                                             |
+| `code_block(lines, start_line, flagged=..., fixed=...)` | Snippet dengan nomor baris                                                                      |
+| `finding_detail(finding, theme_key)`                    | Panel kanan layar 03                                                                            |
 
 ### Progress dan history
 
-| Komponen | Kegunaan |
-|---|---|
-| `make_progress()` | Progress bar untuk layar 02 |
-| `scan_label(language, path)` | Teks `Analyzing [PYTHON] ...` |
+| Komponen                                                              | Kegunaan                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `make_progress()`                                                     | Progress bar untuk layar 02                                   |
+| `scan_label(language, path)`                                          | Teks `Analyzing [PYTHON] ...`                                 |
 | `history_table(records, selected_index, max_rows=..., compact=False)` | Tabel History; `compact=True` menyembunyikan kolom durasi/PDF |
-| `format_duration(seconds)` | `222` -> `03m 42s` |
-| `scroll_window(selected, count, max_rows)` | Hitung `(start, end)` list yang scroll |
+| `format_duration(seconds)`                                            | `222` -> `03m 42s`                                            |
+| `scroll_window(selected, count, max_rows)`                            | Hitung `(start, end)` list yang scroll                        |
 
 ## Keyboard (`keys.py`)
 
