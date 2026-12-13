@@ -42,7 +42,7 @@ from turity.features.setup_wizard.ui.screenUsernameInput.screenUsername import (
     make_screen_console,
     run_screen_username,
 )
-from turity.shared.database.storage import DEFAULT_CONFIG
+from turity.shared.database import DEFAULT_CONFIG
 from turity.shared.fonts import (
     FONT_FILES,
     check_bundled_fonts,
