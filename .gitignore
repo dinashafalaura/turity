@@ -1,2 +1,37 @@
-# Created by venv; see https://docs.python.org/3/library/venv.html
-*
+# The repository root is also the Python virtual environment.
+# Ignore the venv, not the project.
+bin/
+include/
+lib/
+lib64
+share/
+pyvenv.cfg
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+
+# Test and tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editor / OS files
+.idea/
+.vscode/
+.DS_Store
+
+# Generated scan output (keep the folder placeholder)
+output/*
+!output/.gitkeep
+
+# Local runtime logs
+*.log
