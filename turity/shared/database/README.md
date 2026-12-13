@@ -6,13 +6,15 @@ membuka `configs.json` atau `history.csv` secara langsung** — selalu lewat
 
 ```
 turity/shared/database/
-├── configs.json        pengaturan aplikasi (dibaca/tulis oleh config_storage.py)
-├── history.csv         satu baris per sesi scan (dibaca/tulis oleh history_storage.py)
-├── common.py           path dan helper tulis atomik/merge
+├── common.py           path (~/.turity/) dan helper tulis atomik/merge
 ├── config_storage.py   implementasi baca/tulis configs.json
 ├── history_storage.py  implementasi baca/tulis history.csv
 ├── lifecycle.py        pembuatan dan reset database
 └── __init__.py         API publik
+
+~/.turity/              (dibuat otomatis saat runtime oleh ensure_database())
+├── configs.json        pengaturan aplikasi
+└── history.csv         satu baris per sesi scan
 ```
 
 ## Mulai cepat
@@ -105,4 +107,4 @@ Key baru di `DEFAULT_CONFIG` otomatis ditambahkan ke file lama saat
 3. Untuk scan baru, cukup panggil `append_history()`; id dan tanggal diisi otomatis.
 4. Field `theme` bukan milik modul ini — jangan menormalisasi nilainya di sini.
 5. File ditulis secara atomik (`.tmp` lalu `os.replace`), jadi aman dari file setengah jadi.
-6. `configs.json` dan header `history.csv` ikut di-commit; isi history adalah data runtime.
+6. `configs.json` dan `history.csv` disimpan di `~/.turity/` (`CONFIG_DIR`), dibuat otomatis oleh `ensure_database()`. Export PDF ke `~/turity-reports/` (`REPORT_DIR`).

@@ -36,7 +36,7 @@ turity/
 └── shared/             Code shared across features
     ├── assets/fonts/   Bundled SIL OFL Doto & JetBrains Mono .ttf files
     ├── ui/             Design system: theme, layout, components (incl. doto_title), keys, demo
-    ├── database/       configs.json, history.csv, storage.py
+    ├── database/       Shared storage API (writes runtime data to ~/.turity/)
     ├── constants.py    App name, severities, themes, limits
     ├── fonts.py        Shared font paths (for fpdf2) & --install CLI
     └── reportResult/   Sample generated reports
@@ -44,10 +44,11 @@ output/                  Generated PDF/CSV reports (git-ignored)
 docs/                    SKPL, UI/UX design, implementation guide
 ```
 
-User data lives in `turity/shared/database/`:
+User data lives in `~/.turity/` (created automatically on first run) and PDF
+reports default to `~/turity-reports/`:
 
-- `configs.json` — settings from the setup wizard and `[?] Settings`
-- `history.csv` — one row per scan session, shown in `[H] History`
+- `~/.turity/configs.json` — settings from the setup wizard and `[?] Settings`
+- `~/.turity/history.csv` — one row per scan session, shown in `[H] History`
 
 Features must use `turity.shared.database` instead of opening those files
 directly. The shared UI has a component gallery and a developer guide:

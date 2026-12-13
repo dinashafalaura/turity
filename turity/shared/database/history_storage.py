@@ -72,6 +72,14 @@ def read_history(newest_first=True, path=None):
     return records
 
 
+def _serialize_row(record):
+    """Format one history dict into a CSV-ready row."""
+    row = {column: record.get(column, "") for column in HISTORY_COLUMNS}
+    if not isinstance(row["languages"], str):
+        row["languages"] = ";".join(sorted(row["languages"]))
+    return row
+
+
 def _write_history(records, path=None):
     path = _path(path, HISTORY_PATH)
 
@@ -79,10 +87,7 @@ def _write_history(records, path=None):
         writer = csv.DictWriter(file, fieldnames=HISTORY_COLUMNS)
         writer.writeheader()
         for record in records:
-            row = {column: record.get(column, "") for column in HISTORY_COLUMNS}
-            if not isinstance(row["languages"], str):
-                row["languages"] = ";".join(sorted(row["languages"]))
-            writer.writerow(row)
+            writer.writerow(_serialize_row(record))
 
     _atomic_write(path, write)
 
@@ -105,13 +110,11 @@ def append_history(record, path=None):
     """
     path = _path(path, HISTORY_PATH)
     _ensure_history_file(path)
-    row = {column: record.get(column, "") for column in HISTORY_COLUMNS}
+    row = _serialize_row(record)
     if not row["scan_id"]:
         row["scan_id"] = next_scan_id(path)
     if not row["date"]:
         row["date"] = datetime.now().strftime("%Y-%m-%d %H:%M")
-    if not isinstance(row["languages"], str):
-        row["languages"] = ";".join(sorted(row["languages"]))
     with open(path, "a", encoding="utf-8", newline="") as file:
         csv.DictWriter(file, fieldnames=HISTORY_COLUMNS).writerow(row)
     return row["scan_id"]
