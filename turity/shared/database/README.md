@@ -6,10 +6,13 @@ membuka `configs.json` atau `history.csv` secara langsung** — selalu lewat
 
 ```
 turity/shared/database/
-├── configs.json     pengaturan aplikasi (dibaca/tulis oleh storage.py)
-├── history.csv      satu baris per sesi scan
-├── storage.py       implementasi baca/tulis
-└── __init__.py      API publik
+├── configs.json        pengaturan aplikasi (dibaca/tulis oleh config_storage.py)
+├── history.csv         satu baris per sesi scan (dibaca/tulis oleh history_storage.py)
+├── common.py           path dan helper tulis atomik/merge
+├── config_storage.py   implementasi baca/tulis configs.json
+├── history_storage.py  implementasi baca/tulis history.csv
+├── lifecycle.py        pembuatan dan reset database
+└── __init__.py         API publik
 ```
 
 ## Mulai cepat
