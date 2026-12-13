@@ -163,7 +163,7 @@ def build_changes(username: str, severity_index: int, pdf_dir: str, theme_index:
         username:       string yang diketik user di field Operator Identity.
         severity_index: indeks (0–3) di urutan LOW, MEDIUM, HIGH, CRITICAL.
         pdf_dir:        string path direktori ekspor PDF.
-        theme_index:    indeks (0–3) di dalam urutan THEMES.keys().
+        theme_index:    indeks (0-3) di dalam urutan THEMES.keys().
 
     Returns:
         dict siap dikirim ke save_settings().
@@ -177,3 +177,4 @@ def build_changes(username: str, severity_index: int, pdf_dir: str, theme_index:
         "pdf_export_dir": pdf_dir.strip(),
         "theme":          THEMES[theme_keys[theme_index]][0],  # simpan display name
     }
+ 

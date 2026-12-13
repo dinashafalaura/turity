@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "username": "razzan-",
-  "theme": "Dark Inverted",
+  "username": "Dina",
+  "theme": "Dark",
   "ai_engine": "local",
   "model": "qwen2.5-coder-0.5b",
   "api_provider": "claude",
   "api_key": "",
-  "min_severity": "CRITICAL",
-  "pdf_export_dir": "~/turityrnv",
+  "min_severity": "MEDIUM",
+  "pdf_export_dir": "~/turity-reports",
   "languages": {
     ".py": {
       "name": "Python",
