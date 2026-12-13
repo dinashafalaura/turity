@@ -30,6 +30,15 @@ console = theme.make_console(theme_key)
 
 API publik: `theme`, `layout`, `components`, `keys`, `doto`, dan `UI_VERSION`.
 
+## Struktur modul
+
+- `palettes.py` & `theme.py` — palet hex 4 tema + builder style `t.*`, `resolve_theme_key()`, `make_console()`
+- `layout/` — paket frame layar (`chrome.py`, `header.py`, `footer.py`, `screens.py`), dire-ekspor via `layout/__init__.py`
+- `keys.py` — pembaca tombol POSIX TTY / fallback non-TTY dan helper navigasi
+- `doto.py` — bitmap `5x7` dan encoder `halfblock` / `quadrant` / `braille`
+- `components/` — paket widget terpecah per tanggung jawab (`text.py`, `feedback.py`, `controls.py`, `containers.py`, `selectors.py`, `findings.py`, `progress_history.py`), dire-ekspor via `components/__init__.py`
+- `demo/` — galeri komponen (`fixtures.py`, `pages.py`, `__init__.py`, `__main__.py`)
+
 ## Aturan wajib
 
 1. **Jangan hardcode warna.** Pakai style token `t.*`: `t.text`, `t.text.secondary`,

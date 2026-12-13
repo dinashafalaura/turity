@@ -2,33 +2,37 @@ import copy
 import os
 from pathlib import Path
 
-# Menyimpan konfigurasi letak file database dan direktori induk
-DATABASE_DIR = Path(__file__).resolve().parent
+from turity.shared.constants import CONFIG_DIR
 
-# Menyimpan konfigurasi letak database disimpan
+DATABASE_DIR = CONFIG_DIR
 CONFIG_PATH = DATABASE_DIR / "configs.json"
 HISTORY_PATH = DATABASE_DIR / "history.csv"
 
 
-# Paths and helpers
+# Shared paths and helpers
 
 
-# Untuk menormalisasi atau menentukan nilai awal
 def _path(value, default):
+    """Return ``Path(value)`` when provided, otherwise ``default``."""
     return Path(value) if value is not None else default
 
 
-# Untuk menciptakan direktori sementara untuk menjaga keamanan nilai di dalamnya
 def _atomic_write(path, writer):
+    """Write ``path`` via a sibling ``.tmp`` file and replace atomically."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
-    with open(temporary, "w", encoding="utf-8", newline="") as file:
-        writer(file)
-    os.replace(temporary, path)
+    try:
+        with open(temporary, "w", encoding="utf-8", newline="") as file:
+            writer(file)
+        os.replace(temporary, path)
+    except Exception:
+        if temporary.exists():
+            temporary.unlink()
+        raise
 
 
-# Fungsi untuk menyatukan nilai terbaru dengan data awal
 def _merge(defaults, values):
+    """Deep-merge ``values`` over a copy of ``defaults``."""
     result = copy.deepcopy(defaults)
     for key, value in values.items():
         if isinstance(value, dict) and isinstance(result.get(key), dict):

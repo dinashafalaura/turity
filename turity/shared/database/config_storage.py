@@ -2,7 +2,6 @@ import copy
 import json
 
 from turity.shared.constants import MAX_FILES, SCAN_TIMEOUT_SECONDS, SEVERITIES
-
 from turity.shared.database.common import (
     CONFIG_PATH,
     _atomic_write,
@@ -51,9 +50,8 @@ PROVIDERS = ["claude", "chatgpt", "deepseek", "gemini"]
 # configs.json
 
 
-# Fungsi untuk memperbaharui data konfig
 def load_config(path=None):
-
+    """Load config from ``path``, creating or upgrading it with defaults."""
     path = _path(path, CONFIG_PATH)
     if not path.exists():
         save_config(copy.deepcopy(DEFAULT_CONFIG), path)
@@ -67,8 +65,8 @@ def load_config(path=None):
     return config
 
 
-# Fungsi untuk menyimpan konfigurasi
 def save_config(config, path=None):
+    """Atomically write ``config`` as formatted JSON to ``path``."""
     path = _path(path, CONFIG_PATH)
 
     def write(file):
@@ -78,15 +76,13 @@ def save_config(config, path=None):
     _atomic_write(path, write)
 
 
-# Fungsi untuk melakukan update konfigurasi
-def update_config(changes):
-
-    config = _merge(load_config(), changes)
-    save_config(config)
+def update_config(changes, path=None):
+    """Deep-merge ``changes`` into the stored config and persist it."""
+    config = _merge(load_config(path), changes)
+    save_config(config, path)
     return config
 
 
-# Fungsi untuk mengubah ketersediaan bahasa yang dapat di-scan
 def enabled_languages(config=None):
     """{".py": "Python", ...} for the extensions the user left switched on."""
     config = config or load_config()
