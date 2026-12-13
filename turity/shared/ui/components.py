@@ -98,6 +98,38 @@ def doto_title(
     return Group(*parts)
 
 
+def doto_title(
+    text,
+    subtitle=None,
+    *,
+    max_width=None,
+    mode="auto",
+    style="t.title",
+    subtitle_style="t.muted",
+    trailing_blank=True,
+):
+    """Centered 5x7 `Doto` pixel-matrix display heading with optional subtitle.
+
+    Uses 4-row Unicode Half-Blocks (`▀▄█`) on wide terminals (`max_width >=`
+    banner width), automatically switches to 4-row Quadrant Blocks on medium
+    terminals (such as `80x24`), and falls back to a 1-line uppercase string
+    on very narrow viewports or when `mode="plain"`.
+    """
+    lines = doto_lines(text, max_width=max_width, mode=mode)
+    if len(lines) == 1:
+        banner = Text(lines[0], style=style, justify="center")
+    else:
+        banner = Align.center(
+            Text("\n".join(lines), style=style, no_wrap=True, overflow="crop")
+        )
+    parts = [banner]
+    if subtitle:
+        parts.append(Text(subtitle, style=subtitle_style, justify="center"))
+    if trailing_blank:
+        parts.append(Text(""))
+    return Group(*parts)
+
+
 def label(text, extra=None):
     """Small section label like 'USERNAME' or 'SELECT PROVIDER (4 SUPPORTED)'."""
     result = Text(text.upper(), style="t.label")
@@ -162,7 +194,9 @@ def card(
     if header_title:
         header_row = section_header(
             Text(str(header_title).upper(), style="t.panel.header"),
-            Text(str(header_hint), style="t.panel.header.hint") if header_hint else None,
+            Text(str(header_hint), style="t.panel.header.hint")
+            if header_hint
+            else None,
         )
         header_strip = Group(
             Padding(header_row, (0, 2), style="t.panel.header"),
@@ -537,7 +571,9 @@ def option_row(option, selected=False):
         if meta:
             right.append("   ")
         tag_style = (
-            "t.info" if str(tag).upper() in {"RECOMMENDED", "ACTIVE", "READY"} else "t.key"
+            "t.info"
+            if str(tag).upper() in {"RECOMMENDED", "ACTIVE", "READY"}
+            else "t.key"
         )
         right.append(f" {str(tag).upper()} ", style=tag_style)
     grid = Table.grid(expand=True, padding=(0, 1))
@@ -958,11 +994,17 @@ def history_table(records, selected_index=0, max_rows=None, compact=False):
             history_findings_text(record),
         ]
         if not compact:
-            cells.append(Text(format_duration(record["duration_seconds"]), style="t.muted"))
-            cells.append(Text("Exported" if record.get("pdf_path") else "--", style="t.muted"))
+            cells.append(
+                Text(format_duration(record["duration_seconds"]), style="t.muted")
+            )
+            cells.append(
+                Text("Exported" if record.get("pdf_path") else "--", style="t.muted")
+            )
         table.add_row(*cells, style="t.selected" if selected else None)
     if not records:
-        cells = [Text("  No scans yet.", style="t.muted")] + [""] * (3 if compact else 5)
+        cells = [Text("  No scans yet.", style="t.muted")] + [""] * (
+            3 if compact else 5
+        )
         table.add_row(*cells)
     return table
 

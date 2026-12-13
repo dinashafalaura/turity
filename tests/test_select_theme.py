@@ -102,7 +102,7 @@ class TestSelectThemeInteractive(unittest.TestCase):
         pressed = iter(["\x1b[C", "\r"])
         console = Console(width=100, height=34, record=True, file=io.StringIO())
         with (
-            patch("turity.features.setup_wizard.ui.selectTheme.database.load_theme", return_value="Dark"),
+            patch("turity.features.setup_wizard.ui.selectTheme.ui.selectTheme.theme.load_saved_theme_key", return_value="dark"),
             patch("turity.features.setup_wizard.ui.selectTheme.database.save_theme") as save_mock,
             patch("turity.features.setup_wizard.ui.selectTheme.ui.selectTheme.layout.show"),
         ):
@@ -117,7 +117,7 @@ class TestSelectThemeInteractive(unittest.TestCase):
         pressed = iter(["\x1b[B", "\x1b[C", "\n"])
         console = Console(width=100, height=34, record=True, file=io.StringIO())
         with (
-            patch("turity.features.setup_wizard.ui.selectTheme.database.load_theme", return_value="Dark"),
+            patch("turity.features.setup_wizard.ui.selectTheme.ui.selectTheme.theme.load_saved_theme_key", return_value="dark"),
             patch("turity.features.setup_wizard.ui.selectTheme.database.save_theme") as save_mock,
             patch("turity.features.setup_wizard.ui.selectTheme.ui.selectTheme.layout.show"),
         ):
@@ -135,7 +135,7 @@ class TestSelectThemeInteractive(unittest.TestCase):
         ):
             console = Console(width=100, height=34, record=True, file=io.StringIO())
             with (
-                patch("turity.features.setup_wizard.ui.selectTheme.database.load_theme", return_value="Dark"),
+                patch("turity.features.setup_wizard.ui.selectTheme.ui.selectTheme.theme.load_saved_theme_key", return_value="dark"),
                 patch("turity.features.setup_wizard.ui.selectTheme.database.save_theme") as save_mock,
                 patch("turity.features.setup_wizard.ui.selectTheme.ui.selectTheme.layout.show"),
             ):
@@ -148,7 +148,7 @@ class TestSelectThemeInteractive(unittest.TestCase):
 
         console = Console(width=100, height=34, record=True, file=io.StringIO())
         with (
-            patch("turity.features.setup_wizard.ui.selectTheme.database.load_theme", return_value="Dark"),
+            patch("turity.features.setup_wizard.ui.selectTheme.ui.selectTheme.theme.load_saved_theme_key", return_value="dark"),
             patch("turity.features.setup_wizard.ui.selectTheme.database.save_theme") as save_mock,
             patch("turity.features.setup_wizard.ui.selectTheme.ui.selectTheme.layout.show"),
         ):

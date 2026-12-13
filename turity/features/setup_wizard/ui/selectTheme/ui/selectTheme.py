@@ -6,7 +6,6 @@ from collections.abc import Callable
 
 from rich.align import Align
 from rich.console import Console, Group
-from rich.errors import MissingStyle
 from rich.layout import Layout
 from rich.theme import Theme
 
@@ -27,15 +26,6 @@ FOOTER_HINTS = [
     ("Enter", "Apply & Continue"),
     ("Esc", "Back"),
 ]
-
-
-# Making sure that theme is part of theme configurations
-def _ensure_console_theme(console: Console, theme_key: str) -> None:
-    """Ensure shared `t.*` styles exist on caller-provided Consoles."""
-    try:
-        console.get_style("t.screen")
-    except MissingStyle:
-        console.push_theme(Theme(theme.build_styles(theme_key)))
 
 
 # Function to build selected theme
@@ -106,7 +96,7 @@ def run_select_theme(
 ) -> str | None:
 
     # menginisiasi nilai tema yang dipilih
-    selected_theme_key = theme.resolve_theme_key(database.load_theme())
+    selected_theme_key = theme.load_saved_theme_key()
     # menciptakan indeks terhadap value tema, menggunakan list yang diubah dari tuple
     theme_keys = list(theme.THEME_ORDER)
     # menyimpan data index dari tema yang dipilih
@@ -118,7 +108,7 @@ def run_select_theme(
     )
 
     # Memastikan bahwa keberadaan tema memiliki fallback
-    _ensure_console_theme(active_console, selected_theme_key)
+    theme.ensure_console_theme(active_console, selected_theme_key)
 
     # Proses penampilan tampilan pemilihan tema
     try:

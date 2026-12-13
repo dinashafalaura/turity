@@ -7,8 +7,10 @@ never raw hex colors, so switching theme only means building a new Console.
 from __future__ import annotations
 
 from rich.console import Console
+from rich.errors import MissingStyle
 from rich.theme import Theme
 
+from turity.shared import database
 from turity.shared.constants import THEMES
 
 DEFAULT_THEME = "dark"
@@ -213,6 +215,11 @@ def resolve_theme_key(theme_value: str | None) -> str:
     return DEFAULT_THEME
 
 
+def load_saved_theme_key(config_path=None) -> str:
+    """Return the theme key saved in the config, or the default if unset/invalid."""
+    return resolve_theme_key(database.load_config(config_path).get("theme"))
+
+
 def get_palette(theme_key: str | None) -> dict[str, object]:
     """Return the palette dict. Unknown keys fall back to the dark theme."""
     return PALETTES[resolve_theme_key(theme_key)]
@@ -307,3 +314,11 @@ def make_console(theme_key: str | None = DEFAULT_THEME, **console_kwargs) -> Con
     resolved = resolve_theme_key(theme_key)
     console_kwargs.setdefault("highlight", False)
     return Console(theme=Theme(build_styles(resolved)), **console_kwargs)
+
+
+def ensure_console_theme(console: Console, theme_key: str | None) -> None:
+    """Push the shared `t.*` styles onto a caller-provided Console if missing."""
+    try:
+        console.get_style("t.screen")
+    except MissingStyle:
+        console.push_theme(Theme(build_styles(theme_key)))
