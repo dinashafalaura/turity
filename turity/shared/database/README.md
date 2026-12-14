@@ -24,7 +24,7 @@ from turity.shared import database
 
 config = database.load_config()
 database.update_config({"min_severity": "HIGH"})
-database.update_config({"scan": {"max_files": 200}})   # merge nested
+database.update_config({"scan": {"timeout_seconds": 300}})   # merge nested
 
 scan_id = database.append_history({
     "username": config["username"],
@@ -77,7 +77,7 @@ database.set_history_pdf(scan_id, "~/turity-reports/app_TR001.pdf")
 | `min_severity` | str | `"MEDIUM"` | `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` |
 | `pdf_export_dir` | str | `"~/turity-reports"` | Folder export PDF |
 | `languages` | object | 12 ekstensi | `{ext: {"name": str, "enabled": bool}}` |
-| `scan.max_files` | int | `500` | Batas file per scan |
+| `scan.timeout_seconds` | int | `480` | Batas waktu per scan (detik) |
 | `scan.timeout_seconds` | int | `480` | Auto-timeout (08:00) |
 
 Key baru di `DEFAULT_CONFIG` otomatis ditambahkan ke file lama saat

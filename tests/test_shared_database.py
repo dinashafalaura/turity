@@ -41,15 +41,11 @@ class TestSharedDatabase(unittest.TestCase):
             self.assertTrue(cfg_path.exists())
 
             updated = database.update_config(
-                {"username": "Asep", "scan": {"max_files": 250}},
+                {"username": "Asep", "scan": {"timeout_seconds": 240}},
                 path=cfg_path,
             )
             self.assertEqual(updated["username"], "Asep")
-            self.assertEqual(updated["scan"]["max_files"], 250)
-            self.assertEqual(
-                updated["scan"]["timeout_seconds"],
-                database.DEFAULT_CONFIG["scan"]["timeout_seconds"],
-            )
+            self.assertEqual(updated["scan"]["timeout_seconds"], 240)
 
             persisted = json.loads(cfg_path.read_text(encoding="utf-8"))
             self.assertEqual(persisted["username"], "Asep")
@@ -64,7 +60,7 @@ class TestSharedDatabase(unittest.TestCase):
 
         broken = copy.deepcopy(valid)
         broken["ai_engine"] = "invalid"
-        broken["scan"]["max_files"] = 0
+        broken["scan"]["timeout_seconds"] = 0
         problems = database.validate_config(broken)
         self.assertEqual(len(problems), 2)
 

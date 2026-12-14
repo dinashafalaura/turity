@@ -7,6 +7,8 @@ inside a single-font (`JetBrains Mono`) terminal emulator.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 DOTO_HEIGHT = 7
 
 # Official 7-row Doto reference bitmaps (uppercase + digits + UI punctuation).
@@ -258,6 +260,16 @@ def resolve_doto_mode(
     return "plain"
 
 
+@lru_cache(maxsize=128)
+def _cached_doto_lines(
+    cleaned: str,
+    max_width: int | None,
+    mode: str,
+) -> tuple[str, ...]:
+    chosen = resolve_doto_mode(cleaned, max_width=max_width, mode=mode)
+    return tuple(_render_fixed_mode(cleaned, chosen))
+
+
 def doto_lines(
     text: str,
     *,
@@ -268,5 +280,4 @@ def doto_lines(
     cleaned = " ".join(text.upper().split())
     if not cleaned:
         return [""]
-    chosen = resolve_doto_mode(cleaned, max_width=max_width, mode=mode)
-    return _render_fixed_mode(cleaned, chosen)
+    return list(_cached_doto_lines(cleaned, max_width, mode))

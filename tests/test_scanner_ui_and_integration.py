@@ -2,21 +2,28 @@
 
 from __future__ import annotations
 
-import fcntl
+import contextlib
 import io
 import os
-import pty
 import select
 import signal
 import subprocess
 import sys
 import tempfile
-import termios
 import threading
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:  # pragma: no cover - POSIX-only modules
+    fcntl = None  # type: ignore[assignment]
+    pty = None  # type: ignore[assignment]
+    termios = None  # type: ignore[assignment]
 
 from rich.cells import cell_len
 
@@ -47,7 +54,6 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
     def test_scanning_screen_renders_figma_2229_50_copy_and_elements(self) -> None:
         cfg = ScanConfig(
             target_dir=Path("/workspace/ecommerce-api"),
-            max_files=500,
             timeout_seconds=480,
         )
         prog = ScanProgress(
@@ -90,15 +96,14 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
 
         cfg = ScanConfig(
             target_dir=Path("/workspace/very-long-ecommerce-api-project-name"),
-            max_files=500,
             timeout_seconds=480,
         )
-        prog_capped = ScanProgress(
+        prog_full = ScanProgress(
             phase=PHASE_SCANNING,
             current_file="src/deeply/nested/module/authentication/handler.py",
             current_language="Python",
-            files_scanned=250,
-            total_files=500,
+            files_scanned=410,
+            total_files=820,
             discovered_files=820,
             elapsed_seconds=65.0,
         )
@@ -107,14 +112,13 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
             status=STATUS_DONE,
             directory_name="ecommerce-api",
             directory_path="/workspace/ecommerce-api",
-            total_files=500,
+            total_files=820,
             discovered_files=820,
-            truncated_by_max_files=True,
             tech_stack=["React", "FastAPI", "Python", "TypeScript"],
             languages=["Python", "TypeScript"],
             duration_seconds=45,
             skipped_files=0,
-            warnings=["Capped scan at 500 / 820 eligible files."],
+            warnings=[],
         )
 
         for theme_key in ("dark", "light", "dark_inverted", "light_inverted"):
@@ -123,7 +127,7 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
                     theme_key, width=width, height=height, record=True, file=io.StringIO()
                 )
                 con.print(
-                    build_scanning_screen(prog_capped, cfg, frame=1, width=width, height=height),
+                    build_scanning_screen(prog_full, cfg, frame=1, width=width, height=height),
                     height=height,
                 )
                 active_txt = con.export_text()
@@ -132,6 +136,8 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
                 self.assertTrue(all(cell_len(line) <= width for line in lines))
                 self.assertIn("■ TURITY", active_txt)
                 self.assertNotIn("■ TURIT…", active_txt)
+                self.assertIn("410 / 820 files", active_txt)
+                self.assertNotIn("capped", active_txt.lower())
                 self.assertIn("┌", active_txt)
                 self.assertIn("└", active_txt)
 
@@ -150,7 +156,8 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
                 self.assertIn("┌", sum_txt)
                 self.assertIn("└", sum_txt)
                 self.assertIn("ecommerce-api", sum_txt)
-                self.assertIn("500 / 820 files (capped)", sum_txt)
+                self.assertIn("820 / 820 files", sum_txt)
+                self.assertNotIn("capped", sum_txt.lower())
 
     def test_no_programming_language_alert_modal_renders_across_viewports(self) -> None:
         err_result = ScanResult(
@@ -160,7 +167,6 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
             directory_path="/workspace/empty-docs",
             total_files=0,
             discovered_files=0,
-            truncated_by_max_files=False,
             tech_stack=[],
             languages=[],
             duration_seconds=0,
@@ -238,13 +244,12 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
                 "{broken json",
                 "[]",
                 '{"languages": null, "scan": null}',
-                '{"languages": {".py": null}, "scan": {"max_files": true, "timeout_seconds": false}}',
+                '{"languages": {".py": null}, "scan": {"timeout_seconds": false}}',
             ):
                 bad_cfg = root / "bad.json"
                 bad_cfg.write_text(payload, encoding="utf-8")
                 warnings: list[str] = []
                 cfg = load_scan_config(root, config_path=bad_cfg, warnings=warnings)
-                self.assertEqual(cfg.max_files, 500)
                 self.assertEqual(cfg.timeout_seconds, 480)
                 self.assertIn(".py", cfg.enabled_languages)
 
@@ -257,8 +262,7 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
                 directory_path="/tmp/app",
                 total_files=4,
                 discovered_files=4,
-                truncated_by_max_files=False,
-                tech_stack=["Python"],
+                    tech_stack=["Python"],
                 languages=["Python"],
                 duration_seconds=2,
                 skipped_files=0,
@@ -282,6 +286,7 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
                 self.assertIsNone(sid)
                 self.assertTrue(any("History write skipped" in w for w in sample.warnings))
 
+    @unittest.skipUnless(sys.platform != "win32" and pty is not None, "POSIX PTY tests")
     def test_controlling_pty_sigint_burst_cancels_and_returns_to_ready(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir) / "proj"
@@ -430,6 +435,91 @@ class ScannerUIAndIntegrationTests(unittest.TestCase):
                         config_path=cfg_path,
                         history_path=hist_path,
                     )
+
+    def test_done_scan_opens_result_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir) / "proj"
+            root.mkdir()
+            (root / "a.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "b.py").write_text("y = 2\n", encoding="utf-8")
+            cfg_path = Path(tmpdir) / "configs.json"
+            hist_path = Path(tmpdir) / "history.csv"
+            con = theme.make_console("dark", width=100, height=34, record=True, file=io.StringIO())
+
+            res = run_scanner(
+                root,
+                console=con,
+                key_reader=iter(["\r"]).__next__,
+                config_path=cfg_path,
+                history_path=hist_path,
+            )
+            self.assertEqual(res.status, STATUS_DONE)
+            txt = con.export_text()
+            self.assertIn("SCAN SUMMARY", txt)
+            self.assertIn("Python", txt)
+            self.assertIn("TR-001", txt)
+
+    def test_interactive_tty_skips_redundant_repaints_when_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir) / "proj"
+            root.mkdir()
+            (root / "a.py").write_text("x = 1\n", encoding="utf-8")
+            cfg_path = Path(tmpdir) / "configs.json"
+            hist_path = Path(tmpdir) / "history.csv"
+            con = theme.make_console("dark", width=100, height=34, file=io.StringIO())
+
+            snap = ScanProgress(
+                phase=PHASE_SCANNING,
+                current_file="a.py",
+                current_language="Python",
+                files_scanned=1,
+                total_files=1,
+                discovered_files=1,
+                elapsed_seconds=0.1,
+            )
+            done_res = ScanResult(
+                scan_id="TR-001",
+                status=STATUS_DONE,
+                directory_name="proj",
+                directory_path=str(root),
+                total_files=1,
+                discovered_files=1,
+                    tech_stack=["Python"],
+                languages=["Python"],
+                duration_seconds=0,
+                skipped_files=0,
+                warnings=[],
+            )
+            polls = iter([None] * 8)
+
+            def slow_poll(*_args, **_kwargs):
+                try:
+                    return next(polls)
+                except StopIteration:
+                    return None
+
+            def fake_iter_scan(_cfg, *, cancel_event=None):
+                yield snap
+                time.sleep(0.08)
+                yield done_res
+
+            with (
+                patch("turity.features.scanner.ui.scanning_screen.keys.is_tty", return_value=True),
+                patch("turity.features.scanner.ui.scanning_screen.keys.raw_terminal", return_value=contextlib.nullcontext()),
+                patch("turity.features.scanner.ui.scanning_screen._poll_tty_key", side_effect=slow_poll),
+                patch("turity.features.scanner.ui.scanning_screen.iter_scan", side_effect=fake_iter_scan),
+                patch("turity.features.scanner.ui.scanning_screen.run_summary_screen"),
+                patch("turity.features.scanner.ui.scanning_screen.layout.show") as show_mock,
+                patch("turity.features.scanner.ui.scanning_screen.time.monotonic", return_value=100.0),
+            ):
+                run_scanner(
+                    root,
+                    console=con,
+                    config_path=cfg_path,
+                    history_path=hist_path,
+                )
+
+            self.assertEqual(show_mock.call_count, 1)
 
 
 if __name__ == "__main__":  # pragma: no cover

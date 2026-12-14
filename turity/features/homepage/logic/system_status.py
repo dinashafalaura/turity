@@ -22,10 +22,8 @@ def get_system_status() -> dict[str, object]:
 
     scan_config = config.get("scan")
     if isinstance(scan_config, dict):
-        max_files = scan_config.get("max_files")
         timeout_seconds = scan_config.get("timeout_seconds")
     else:
-        max_files = None
         timeout_seconds = None
 
     return {
@@ -33,7 +31,6 @@ def get_system_status() -> dict[str, object]:
         "ai_engine": config.get("ai_engine"),
         "ai_model": config.get("model"),
         "active_language_count": active_language_count,
-        "max_files": max_files,
         "timeout_seconds": timeout_seconds,
         "is_config_valid": not config_errors,
         "config_errors": config_errors,

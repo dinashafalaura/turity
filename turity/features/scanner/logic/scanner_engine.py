@@ -44,7 +44,6 @@ def _make_result(
     directory_path: str,
     total_files: int,
     discovered_files: int,
-    truncated_by_max_files: bool,
     tech_stack: list[str],
     languages: list[str],
     started_at: float,
@@ -61,7 +60,6 @@ def _make_result(
         directory_path=directory_path,
         total_files=total_files,
         discovered_files=discovered_files,
-        truncated_by_max_files=truncated_by_max_files,
         tech_stack=tech_stack,
         languages=languages,
         duration_seconds=duration_seconds,
@@ -95,7 +93,6 @@ def iter_scan(
             directory_path=directory_path,
             total_files=0,
             discovered_files=0,
-            truncated_by_max_files=False,
             tech_stack=[],
             languages=[],
             started_at=started_at,
@@ -142,8 +139,7 @@ def iter_scan(
                 directory_path=directory_path,
                 total_files=0,
                 discovered_files=len(eligible_entries),
-                truncated_by_max_files=False,
-                tech_stack=[],
+                    tech_stack=[],
                 languages=[],
                 started_at=started_at,
                 skipped_files=0,
@@ -161,8 +157,7 @@ def iter_scan(
                 directory_path=directory_path,
                 total_files=0,
                 discovered_files=len(eligible_entries),
-                truncated_by_max_files=False,
-                tech_stack=[],
+                    tech_stack=[],
                 languages=[],
                 started_at=started_at,
                 skipped_files=0,
@@ -201,7 +196,6 @@ def iter_scan(
             directory_path=directory_path,
             total_files=0,
             discovered_files=0,
-            truncated_by_max_files=False,
             tech_stack=[],
             languages=[],
             started_at=started_at,
@@ -214,22 +208,16 @@ def iter_scan(
 
     eligible_entries.sort(key=lambda item: item[0])
     discovered_files = len(eligible_entries)
-    truncated_by_max_files = discovered_files > config.max_files
-    files_to_scan = eligible_entries[: config.max_files]
-    if truncated_by_max_files:
-        warnings.append(
-            f"Capped scan at {config.max_files} / {discovered_files} eligible files."
-        )
 
-    # Phase 2: File validation & tech stack collection (post-max_files)
-    total_to_scan = len(files_to_scan)
+    # Phase 2: File validation & tech stack collection
+    total_to_scan = discovered_files
     analyzed_files = 0
     skipped_files = 0
     observed_languages: set[str] = set()
     file_metrics: list[FileMetrics] = []
     base_stack = tuple(detect_tech_stack(manifest_paths, []))
 
-    for idx, (rel_path, fpath, ext, lang) in enumerate(files_to_scan, start=1):
+    for idx, (rel_path, fpath, ext, lang) in enumerate(eligible_entries, start=1):
         if cancel_event is not None and cancel_event.is_set():
             langs_sorted = sorted(observed_languages)
             yield _make_result(
@@ -238,7 +226,6 @@ def iter_scan(
                 directory_path=directory_path,
                 total_files=analyzed_files,
                 discovered_files=discovered_files,
-                truncated_by_max_files=truncated_by_max_files,
                 tech_stack=detect_tech_stack(manifest_paths, langs_sorted),
                 languages=langs_sorted,
                 started_at=started_at,
@@ -259,7 +246,6 @@ def iter_scan(
                 directory_path=directory_path,
                 total_files=analyzed_files,
                 discovered_files=discovered_files,
-                truncated_by_max_files=truncated_by_max_files,
                 tech_stack=detect_tech_stack(manifest_paths, langs_sorted),
                 languages=langs_sorted,
                 started_at=started_at,
@@ -351,7 +337,6 @@ def iter_scan(
             directory_path=directory_path,
             total_files=analyzed_files,
             discovered_files=discovered_files,
-            truncated_by_max_files=truncated_by_max_files,
             tech_stack=final_stack,
             languages=langs_sorted,
             started_at=started_at,
@@ -368,7 +353,6 @@ def iter_scan(
         directory_path=directory_path,
         total_files=analyzed_files,
         discovered_files=discovered_files,
-        truncated_by_max_files=truncated_by_max_files,
         tech_stack=final_stack,
         languages=langs_sorted,
         started_at=started_at,

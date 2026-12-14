@@ -3,20 +3,26 @@
 from __future__ import annotations
 
 import copy
-import fcntl
 import io
 import json
 import os
-import pty
 import random
 import select
 import subprocess
 import sys
 import tempfile
-import termios
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:  # pragma: no cover - POSIX-only modules
+    fcntl = None  # type: ignore[assignment]
+    pty = None  # type: ignore[assignment]
+    termios = None  # type: ignore[assignment]
 
 from rich.cells import cell_len
 from rich.console import Console
@@ -399,6 +405,7 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                 )
             self.assertIsNone(eof_res)
 
+    @unittest.skipUnless(sys.platform != "win32" and pty is not None, "POSIX PTY tests")
     def test_real_pty_subprocess_e2e(self) -> None:
         import time
 
@@ -472,6 +479,7 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             self.assertIn(HERO_SUBTITLE, pty_text)
             self.assertIn("RESULT='Cecep'", pty_text)
 
+    @unittest.skipUnless(sys.platform != "win32" and pty is not None, "POSIX PTY tests")
     def test_real_pty_ignores_modified_csi_mouse_and_bracketed_paste(self) -> None:
         import time
 
@@ -614,6 +622,7 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             self.assertIsNone(res_line)
             self.assertEqual(cfg.read_text(encoding="utf-8"), before_cfg)
 
+    @unittest.skipUnless(sys.platform != "win32" and pty is not None, "POSIX PTY tests")
     def test_controlling_pty_rapid_typing_and_ctrl_c_exits_130_without_traceback(
         self,
     ) -> None:
@@ -681,6 +690,7 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                 self.assertNotIn("KeyboardInterrupt", out, f"Trial {trial} leaked KeyboardInterrupt")
                 self.assertEqual(cfg.read_text(encoding="utf-8"), before_cfg)
 
+    @unittest.skipUnless(sys.platform != "win32" and pty is not None, "POSIX PTY tests")
     def test_real_pty_ignores_invalid_non_utf8_byte_and_long_csi_sequence(self) -> None:
         import time
 

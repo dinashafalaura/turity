@@ -134,7 +134,7 @@ class ScannerEngineTests(unittest.TestCase):
             self.assertTrue(any("oversized" in w for w in result.warnings))
             self.assertTrue(any("binary" in w for w in result.warnings))
 
-    def test_discovery_vs_max_files_and_skipped_files_accounting(self) -> None:
+    def test_discovery_and_skipped_files_accounting(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             (root / "a.py").write_text("a = 1\n", encoding="utf-8")
@@ -152,7 +152,6 @@ class ScannerEngineTests(unittest.TestCase):
 
             cfg = ScanConfig(
                 target_dir=root,
-                max_files=3,
                 enabled_languages=DEFAULT_LANGS,
             )
             with patch.object(Path, "read_bytes", tracking_read_bytes):
@@ -160,10 +159,24 @@ class ScannerEngineTests(unittest.TestCase):
 
             self.assertEqual(result.status, STATUS_DONE)
             self.assertEqual(result.discovered_files, 5)
-            self.assertTrue(result.truncated_by_max_files)
             self.assertEqual(result.skipped_files, 1)
-            self.assertEqual(result.total_files, 2)
-            self.assertEqual(opened, ["a.py", "b.py", "c.py"])
+            self.assertEqual(result.total_files, 4)
+            self.assertEqual(opened, ["a.py", "b.py", "c.py", "d.py", "e.py"])
+
+    def test_scan_processes_more_than_500_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            for index in range(520):
+                (root / f"file_{index:04d}.py").write_text("x = 1\n", encoding="utf-8")
+
+            result = scan_directory(
+                ScanConfig(target_dir=root, enabled_languages=DEFAULT_LANGS)
+            )
+
+        self.assertEqual(result.status, STATUS_DONE)
+        self.assertEqual(result.total_files, 520)
+        self.assertEqual(result.discovered_files, 520)
+        self.assertFalse(any("Capped" in warning for warning in result.warnings))
 
     def test_timeout_guard_aborts_with_err(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

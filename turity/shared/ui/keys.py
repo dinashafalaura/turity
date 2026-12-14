@@ -22,6 +22,11 @@ import sys
 from typing import Callable
 
 try:
+    import msvcrt
+except ImportError:  # pragma: no cover - Windows-only module
+    msvcrt = None
+
+try:
     import readchar
 except ImportError:  # pragma: no cover - readchar is listed in requirements.txt
     readchar = None
@@ -135,7 +140,17 @@ def is_tty() -> bool:
 
 def has_pending_input() -> bool:
     """Return True when buffered bytes (e.g. a paste) are waiting on TTY stdin."""
-    if select is None or not is_tty():
+    if not is_tty():
+        return False
+
+    if msvcrt is not None:
+        try:
+            return bool(msvcrt.kbhit())
+        except OSError:
+            return False
+
+    # POSIX path.
+    if select is None:
         return False
     try:
         fd = sys.stdin.fileno()
@@ -175,7 +190,7 @@ def raw_terminal():
 
 
 def _read_exact_with_timeout(fd: int, timeout: float) -> bytes:
-    """Wait up to ``timeout`` seconds for one byte on ``fd``."""
+    """POSIX-only: wait up to ``timeout`` seconds for one byte on ``fd``."""
     rlist, _, _ = select.select([fd], [], [], timeout)
     if not rlist:
         return b""
@@ -209,7 +224,7 @@ def _read_utf8_char(fd: int, first_byte: bytes, timeout: float = 0.05) -> str:
 
 
 def _read_raw_key_from_fd(fd: int, seq_timeout: float = 0.05) -> str:
-    """Read one keypress or full CSI/SS3/Alt escape sequence atomically."""
+    """POSIX-only: read one keypress or CSI/SS3/Alt escape sequence atomically."""
     first = os.read(fd, 1)
     if not first:
         raise EOFError

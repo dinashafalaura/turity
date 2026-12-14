@@ -21,7 +21,6 @@ from turity.shared.ui import layout, theme
 STATUS: dict[str, object] = {
     "username": "Asep",
     "active_language_count": 2,
-    "max_files": 500,
     "timeout_seconds": 30,
     "is_config_valid": True,
 }
@@ -78,7 +77,6 @@ class HomepageTests(unittest.TestCase):
                     directory_path=str(path),
                     total_files=2,
                     discovered_files=2,
-                    truncated_by_max_files=False,
                     tech_stack=["Python"],
                     languages=["Python"],
                     duration_seconds=1,
@@ -178,7 +176,6 @@ class HomepageTests(unittest.TestCase):
                     directory_path=str(path),
                     total_files=1,
                     discovered_files=1,
-                    truncated_by_max_files=False,
                     tech_stack=["Python"],
                     languages=["Python"],
                     duration_seconds=0,
@@ -288,7 +285,6 @@ class HomepageTests(unittest.TestCase):
                     directory_path=str(path),
                     total_files=5,
                     discovered_files=5,
-                    truncated_by_max_files=False,
                     tech_stack=["Python"],
                     languages=["Python"],
                     duration_seconds=1,
