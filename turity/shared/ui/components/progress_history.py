@@ -74,8 +74,6 @@ def scan_progress_meta(
     rel_path: str | None = None,
     done: int | None = None,
     total: int | None = None,
-    discovered: int | None = None,
-    capped: bool = False,
 ):
     """Progress metadata row(s): left status/file + right ``pct% · mm:ss / limit max``."""
     elapsed_str = _format_mm_ss(elapsed_seconds)
@@ -85,10 +83,7 @@ def scan_progress_meta(
 
     prefix = "Analyzing "
     if rel_path is not None and done is not None and total is not None:
-        if capped and discovered is not None:
-            suffix = f"  ({done}/{total} · {discovered} max)"
-        else:
-            suffix = f"  ({done} / {total} files)"
+        suffix = f"  ({done} / {total} files)"
     else:
         suffix = None
 

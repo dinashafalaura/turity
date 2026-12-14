@@ -42,7 +42,7 @@ Each feature has three layers:
 turity/
 ├── features/
 │   ├── setup_wizard/   Feature 1: 5-step wizard, Settings [?] (writes shared/database)
-│   ├── scanner/        Feature 2: recursive os.walk, max 500 files, language detection, progress bar
+│   ├── scanner/        Feature 2: recursive os.walk, tech stack & file count, progress bar
 │   ├── analyzer/       Feature 3: per-language rules (nested dict), snippet extraction
 │   ├── findings/       Feature 4: sorting, searching, History [H] (reads shared/database)
 │   └── report/         Feature 5: pandas statistics, A4 PDF + CSV export [E]

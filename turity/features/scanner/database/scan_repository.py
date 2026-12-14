@@ -7,7 +7,7 @@ from pathlib import Path
 
 from turity.features.scanner.logic.models import STATUS_DONE, ScanConfig, ScanResult
 from turity.shared import database
-from turity.shared.constants import MAX_FILES, SCAN_TIMEOUT_SECONDS
+from turity.shared.constants import SCAN_TIMEOUT_SECONDS
 
 
 def _positive_int(value: object, default: int) -> int:
@@ -73,7 +73,6 @@ def load_scan_config(
 
     raw_scan = config.get("scan")
     scan_cfg = raw_scan if isinstance(raw_scan, dict) else {}
-    max_files = _positive_int(scan_cfg.get("max_files"), MAX_FILES)
     timeout_seconds = _positive_int(
         scan_cfg.get("timeout_seconds"), SCAN_TIMEOUT_SECONDS
     )
@@ -83,7 +82,6 @@ def load_scan_config(
 
     return ScanConfig(
         target_dir=Path(target_dir),
-        max_files=max_files,
         timeout_seconds=timeout_seconds,
         enabled_languages=enabled_langs,
         username=username,
@@ -98,11 +96,7 @@ def record_scan_history(
 ) -> str | None:
     """Persist scan outcome to history.csv (best-effort; never raises OSError)."""
     if result.status == STATUS_DONE:
-        note = (
-            f"Capped at {result.total_files} / {result.discovered_files} files"
-            if result.truncated_by_max_files
-            else result.note
-        )
+        note = result.note
         history_status = "DONE"
     else:
         note = result.note

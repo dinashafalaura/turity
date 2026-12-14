@@ -21,6 +21,7 @@ from rich.layout import Layout
 from rich.table import Table
 from rich.text import Text
 
+from turity.features.scan_result import ScanSummary, run_summary_screen
 from turity.features.scanner.database.scan_repository import (
     load_scan_config,
     record_scan_history,
@@ -36,6 +37,8 @@ from turity.features.scanner.logic.models import (
 from turity.features.scanner.logic.scanner_engine import iter_scan
 from turity.shared.ui import components as c
 from turity.shared.ui import keys, layout, theme
+
+_IS_WINDOWS = sys.platform == "win32"
 
 ESC_CONFIRM_WINDOW_SECONDS = 3.0
 
@@ -123,7 +126,6 @@ def build_scanning_screen(
     else:
         pct = 0
 
-    capped = progress.discovered_files > config.max_files
     is_analyzing = progress.phase != PHASE_DISCOVERING and progress.total_files > 0
 
     meta = c.scan_progress_meta(
@@ -135,8 +137,6 @@ def build_scanning_screen(
         rel_path=progress.current_file if is_analyzing else None,
         done=progress.files_scanned if is_analyzing else None,
         total=progress.total_files if is_analyzing else None,
-        discovered=progress.discovered_files if capped else None,
-        capped=capped,
     )
 
     items: list[object] = [
@@ -171,8 +171,6 @@ def build_scanning_screen(
 
 
 def _format_files_summary(result: ScanResult) -> str:
-    if result.truncated_by_max_files:
-        return f"{result.total_files} / {result.discovered_files} files (capped)"
     if result.skipped_files > 0:
         return f"{result.total_files} / {result.discovered_files} files ({result.skipped_files} skipped)"
     return f"{result.total_files} / {result.total_files} files"
@@ -238,9 +236,7 @@ def build_scan_summary_screen(
 
     warn_msg: str | None = None
     warn_title = "WARN"
-    if result.truncated_by_max_files:
-        warn_msg = f"Capped at {result.total_files} / {result.discovered_files} files"
-    elif result.warnings:
+    if result.warnings:
         warn_msg = result.warnings[0]
 
     if is_compact_summary:
@@ -315,7 +311,7 @@ def build_scan_summary_screen(
 
 @contextlib.contextmanager
 def _scoped_sigint_wakeup(cancel_event: threading.Event):
-    """Install a race-free SIGINT wakeup pipe on the main thread."""
+    """Install a race-free SIGINT wakeup (pipe on POSIX, Event on Windows)."""
     sigint_event = threading.Event()
     use_signal = (
         threading.current_thread() is threading.main_thread()
@@ -323,6 +319,18 @@ def _scoped_sigint_wakeup(cancel_event: threading.Event):
     )
     if not use_signal:
         yield None, sigint_event
+        return
+
+    if _IS_WINDOWS:
+        def _handle_win_sigint(_signum, _frame) -> None:
+            cancel_event.set()
+            sigint_event.set()
+
+        prev_handler = signal.signal(signal.SIGINT, _handle_win_sigint)
+        try:
+            yield None, sigint_event
+        finally:
+            signal.signal(signal.SIGINT, prev_handler)
         return
 
     wake_r, wake_w = os.pipe()
@@ -367,6 +375,17 @@ def _poll_tty_key(
     timeout: float,
 ) -> str | None:
     """Wait up to ``timeout`` seconds for a TTY keypress or SIGINT wakeup."""
+    if _IS_WINDOWS:
+        try:
+            if sigint_event.is_set():
+                return keys.CTRL_C
+            if keys.has_pending_input():
+                return keys.read_key()
+            sigint_event.wait(timeout)
+            return keys.CTRL_C if sigint_event.is_set() else None
+        except KeyboardInterrupt:
+            return keys.CTRL_C
+
     if sigint_event.is_set():
         _drain_pipe(wake_r)
         return keys.CTRL_C
@@ -418,6 +437,33 @@ def _wait_for_dismiss(
             return
 
 
+def _build_scan_summary(result: ScanResult) -> ScanSummary:
+    """Map a completed scan to the Scan Result display model."""
+    breakdown: dict[str, int] = {}
+    for metric in result.file_metrics:
+        if metric.skipped_reason is not None:
+            continue
+        breakdown[metric.language] = breakdown.get(metric.language, 0) + 1
+    return ScanSummary(
+        total_files=result.total_files,
+        language_count=len(breakdown),
+        languages_breakdown=breakdown,
+    )
+
+
+def _sync_show(active_console: Console, frame: Layout) -> None:
+    """Render one frame using synchronized terminal updates when supported."""
+    if active_console.is_terminal:
+        active_console.file.write("\x1b[?2026h")
+        try:
+            layout.show(active_console, frame)
+        finally:
+            active_console.file.write("\x1b[?2026l")
+            active_console.file.flush()
+    else:
+        layout.show(active_console, frame)
+
+
 def _make_cancelled_fallback(config: ScanConfig, started_at: float) -> ScanResult:
     resolved = config.target_dir.resolve(strict=False)
     return ScanResult(
@@ -427,7 +473,6 @@ def _make_cancelled_fallback(config: ScanConfig, started_at: float) -> ScanResul
         directory_path=str(resolved),
         total_files=0,
         discovered_files=0,
-        truncated_by_max_files=False,
         tech_stack=[],
         languages=[],
         duration_seconds=max(0, int(time.monotonic() - started_at)),
@@ -502,6 +547,9 @@ def run_scanner(
                     thread.start()
 
                     esc_armed_at: float | None = None
+                    last_paint: tuple[object, ...] | None = None
+                    if active_console.is_terminal:
+                        active_console.show_cursor(False)
                     try:
                         while not done_event.is_set():
                             now = time.monotonic()
@@ -514,17 +562,31 @@ def run_scanner(
                                 snap = latest_progress[0]
                             if snap is not None:
                                 loader_frame = int((now - started_at) / 0.25) % 4
-                                layout.show(
-                                    active_console,
-                                    build_scanning_screen(
-                                        snap,
-                                        config,
-                                        frame=loader_frame,
-                                        esc_confirm=esc_armed_at is not None,
-                                        width=active_console.width,
-                                        height=active_console.height,
-                                    ),
+                                esc_confirm = esc_armed_at is not None
+                                paint_key = (
+                                    snap.phase,
+                                    snap.files_scanned,
+                                    snap.total_files,
+                                    snap.discovered_files,
+                                    snap.current_file,
+                                    esc_confirm,
+                                    loader_frame,
+                                    active_console.width,
+                                    active_console.height,
                                 )
+                                if paint_key != last_paint:
+                                    _sync_show(
+                                        active_console,
+                                        build_scanning_screen(
+                                            snap,
+                                            config,
+                                            frame=loader_frame,
+                                            esc_confirm=esc_confirm,
+                                            width=active_console.width,
+                                            height=active_console.height,
+                                        ),
+                                    )
+                                    last_paint = paint_key
                             pressed = _poll_tty_key(wake_r, sigint_event, timeout=0.05)
                             if pressed == keys.ESC:
                                 press_now = time.monotonic()
@@ -571,6 +633,9 @@ def run_scanner(
                                 result = final_box[0] or _make_cancelled_fallback(
                                     config, started_at
                                 )
+                    finally:
+                        if active_console.is_terminal:
+                            active_console.show_cursor(True)
                 else:
                     # Deterministic synchronous stepping
                     step_idx = 0
@@ -644,18 +709,30 @@ def run_scanner(
                 sigint_event.clear()
                 return result
 
-            layout.show(
-                active_console,
-                build_scan_summary_screen(
-                    result,
-                    width=active_console.width,
-                    height=active_console.height,
-                ),
-            )
-            _wait_for_dismiss(
-                interactive_tty=interactive_tty,
-                wake_r=wake_r,
-                sigint_event=sigint_event,
-                key_reader=key_reader,
-            )
-            return result
+            if result.status == STATUS_ERR:
+                layout.show(
+                    active_console,
+                    build_scan_summary_screen(
+                        result,
+                        width=active_console.width,
+                        height=active_console.height,
+                    ),
+                )
+                _wait_for_dismiss(
+                    interactive_tty=interactive_tty,
+                    wake_r=wake_r,
+                    sigint_event=sigint_event,
+                    key_reader=key_reader,
+                )
+                return result
+
+    # Contexts are closed: normal Ctrl+C handling is active again.
+    run_summary_screen(
+        active_console,
+        _build_scan_summary(result),
+        result.directory_path,
+        scan_id=result.scan_id,
+        duration=result.duration_seconds,
+        key_reader=key_reader,
+    )
+    return result

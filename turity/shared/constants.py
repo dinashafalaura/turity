@@ -35,7 +35,6 @@ THEMES = {
     "light_inverted": ("Light Inverted", "PAPER MONO"),
 }
 
-MAX_FILES = 500
 SCAN_TIMEOUT_SECONDS = 8 * 60
 
 # First-time setup wizard

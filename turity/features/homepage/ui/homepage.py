@@ -72,7 +72,7 @@ def _homepage_body(
             "Languages",
             _status_value(system_status.get("active_language_count")),
         ),
-        ("Max files", _status_value(system_status.get("max_files"))),
+        ("Max files", "All"),
         ("Timeout", timeout_status),
         ("Config", config_status),
     ]

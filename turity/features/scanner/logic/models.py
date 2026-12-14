@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from turity.shared.constants import MAX_FILES, SCAN_TIMEOUT_SECONDS
+from turity.shared.constants import SCAN_TIMEOUT_SECONDS
 
 PHASE_DISCOVERING = "discovering"
 PHASE_SCANNING = "scanning"
@@ -19,7 +19,6 @@ STATUS_ERR = "ERR"
 @dataclass(frozen=True)
 class ScanConfig:
     target_dir: Path
-    max_files: int = MAX_FILES
     timeout_seconds: int = SCAN_TIMEOUT_SECONDS
     enabled_languages: dict[str, str] = field(default_factory=dict)
     username: str = ""
@@ -54,7 +53,6 @@ class ScanResult:
     directory_path: str
     total_files: int
     discovered_files: int
-    truncated_by_max_files: bool
     tech_stack: list[str]
     languages: list[str]
     duration_seconds: int

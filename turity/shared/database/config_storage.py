@@ -1,7 +1,7 @@
 import copy
 import json
 
-from turity.shared.constants import MAX_FILES, SCAN_TIMEOUT_SECONDS, SEVERITIES
+from turity.shared.constants import SCAN_TIMEOUT_SECONDS, SEVERITIES
 from turity.shared.database.common import (
     CONFIG_PATH,
     _atomic_write,
@@ -40,7 +40,6 @@ DEFAULT_CONFIG = {
         ".css": {"name": "CSS", "enabled": True},
     },
     "scan": {
-        "max_files": MAX_FILES,
         "timeout_seconds": SCAN_TIMEOUT_SECONDS,
     },
 }
@@ -112,8 +111,6 @@ def validate_config(config=None):
     if not isinstance(scan, dict):
         problems.append("scan must be an object")
     else:
-        if not isinstance(scan.get("max_files"), int) or scan["max_files"] <= 0:
-            problems.append("scan.max_files must be a positive integer")
         if (
             not isinstance(scan.get("timeout_seconds"), int)
             or scan["timeout_seconds"] <= 0
