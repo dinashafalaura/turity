@@ -17,6 +17,19 @@ python -m turity.shared.fonts --install   # Installs bundled Doto & JetBrains Mo
 
 Set your terminal emulator (or VS Code / Antigravity integrated terminal `terminal.integrated.fontFamily`) to **`JetBrains Mono`** (or `JetBrainsMono Nerd Font Mono`) so the TUI and `Doto` pixel-matrix banners render accurately to the Figma design.
 
+## Running
+
+```bash
+python -m turity          # setup on first run, then homepage
+python -m turity --setup  # re-run the 5-step wizard
+python main.py            # same as python -m turity
+```
+
+The wizard runs once and stores `setup_complete` in `~/.turity/configs.json`.
+Later launches open the Homepage directly. Existing configs without
+`setup_complete` are prompted once after upgrading; use `--setup` to
+reconfigure while `Settings [?]` remains a placeholder.
+
 ## Structure
 
 Each feature has three layers:
