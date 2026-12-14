@@ -1,84 +1,132 @@
 # Turity
 
-Terminal-based static code scanner for multiple files and multiple languages (no ML, no API key).
+Scanner kode statis berbasis terminal (TUI) untuk berbagai bahasa pemrograman — **local-first**, tanpa API key, dan tanpa dependensi ML.
 
-## Setup after cloning
+---
 
-The repo folder doubles as the virtualenv. Only the source is committed, so recreate the venv and install the dependencies:
+## 1. Instalasi & Menjalankan
+
+Setelah terpasang, kamu cukup mengetik `turity` di terminal dari direktori mana saja untuk langsung membuka aplikasi.
+
+### A. Instalasi Cepat (via `curl` / PowerShell)
+
+> **Catatan:** Script installer (`install.sh` / `install.ps1`) akan membuat environment terisolasi, menginstal dependensi & font bawaan, lalu mendaftarkan perintah `turity` ke `PATH`.
+
+**Linux / macOS:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/dinashafalaura/turity/main/install.sh | bash
+```
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/dinashafalaura/turity/main/install.ps1 | iex
+```
+
+Jika perintah `turity` belum langsung terbaca, buka ulang terminal atau pastikan `~/.local/bin` (Linux/macOS) sudah masuk ke `PATH`.
+
+### B. Instalasi Manual (Development / Dari Source)
 
 ```bash
-git clone <repo-url> turityEnv
+git clone https://github.com/dinashafalaura/turity.git turityEnv
 cd turityEnv
 python3 -m venv .
 source bin/activate          # Windows: Scripts\activate
 pip install -r requirements.txt
-python -m turity.shared.fonts --install   # Installs bundled Doto & JetBrains Mono fonts
+python -m turity.shared.fonts --install   # Instal font Doto & JetBrains Mono
 ```
 
-Set your terminal emulator (or VS Code / Antigravity integrated terminal `terminal.integrated.fontFamily`) to **`JetBrains Mono`** (or `JetBrainsMono Nerd Font Mono`) so the TUI and `Doto` pixel-matrix banners render accurately to the Figma design.
+Agar bisa langsung mengetik `turity` dari mana saja (Linux/macOS):
+```bash
+mkdir -p ~/.local/bin
+printf '#!/usr/bin/env bash\nexec "%s/bin/python" -m turity "$@"\n' "$(pwd)" > ~/.local/bin/turity
+chmod +x ~/.local/bin/turity
+```
 
-## Running
+> **Tips Terminal:** Atur font terminal (atau `terminal.integrated.fontFamily` di VS Code) ke **`JetBrains Mono`** agar TUI dan banner `Doto` tampil rapi sesuai desain.
+
+### C. Menjalankan Aplikasi
 
 ```bash
-python -m turity          # setup on first run, then homepage
-python -m turity --setup  # re-run the 5-step wizard
-python main.py            # same as python -m turity
+turity            # Jalankan setup saat pertama kali, lalu masuk ke Homepage
+turity --setup    # Jalankan ulang Setup Wizard 5 langkah
 ```
 
-The wizard runs once and stores `setup_complete` in `~/.turity/configs.json`.
-Later launches open the Homepage directly. Existing configs without
-`setup_complete` are prompted once after upgrading; use `--setup` to
-reconfigure while `Settings [?]` remains a placeholder.
+*(Atau `python -m turity` / `python -m turity --setup` jika menjalankan dari dalam virtualenv repo.)*
 
-## Structure
+**Alur penggunaan singkat:**
+1. **Setup Wizard** (sekali di awal) — atur username, tema (`Dark`, `Light`, `Dark Inverted`, `Light Inverted`), dan izin akses direktori.
+2. **Homepage** — ketik path direktori lalu tekan `Enter` untuk langsung memindai; tekan `H` untuk **History** atau `?` untuk **Settings** (saat input kosong).
+3. **Scanning** — menampilkan progres file dan deteksi tech stack; tekan `Esc` 2× (atau `Ctrl+C`) untuk membatalkan.
+4. **Scan Result** — menampilkan ringkasan jumlah file dan breakdown per bahasa; tekan `Enter` / `Esc` untuk kembali ke Homepage.
 
-Each feature has three layers:
+---
 
-- `logic/`: business rules and processing
-- `database/`: feature-specific rule tables or cache (shared config & history live in `shared/database`)
-- `ui/`: `rich` screens and input handling
+## 2. Arsitektur File & Modul
 
-```
+Setiap fitur di dalam `turity/features/` dipisahkan menjadi tiga layer yang jelas:
+
+- `logic/`: aturan bisnis, validasi, dan pemrosesan data (tanpa print/render TUI).
+- `database/`: adaptor penyimpanan khusus fitur; config global dan riwayat scan tetap terpusat di `turity/shared/database/`.
+- `ui/`: rendering Rich dan loop input keyboard.
+
+```text
 turity/
+├── __main__.py               # Entry point CLI (`turity` / `python -m turity`, flag `--setup`)
 ├── features/
-│   ├── setup_wizard/   Feature 1: 5-step wizard, Settings [?] (writes shared/database)
-│   ├── scanner/        Feature 2: recursive os.walk, tech stack & file count, progress bar
-│   ├── analyzer/       Feature 3: per-language rules (nested dict), snippet extraction
-│   ├── findings/       Feature 4: sorting, searching, History [H] (reads shared/database)
-│   └── report/         Feature 5: pandas statistics, A4 PDF + CSV export [E]
-└── shared/             Code shared across features
-    ├── assets/fonts/   Bundled SIL OFL Doto & JetBrains Mono .ttf files
-    ├── ui/             Design system: theme, layout, components (incl. doto_title), keys, demo
-    ├── database/       Shared storage API (writes runtime data to ~/.turity/)
-    ├── constants.py    App name, severities, themes, limits
-    ├── fonts.py        Shared font paths (for fpdf2) & --install CLI
-    └── reportResult/   Sample generated reports
-output/                  Generated PDF/CSV reports (git-ignored)
-docs/                    SKPL, UI/UX design, implementation guide
+│   ├── homepage/             # Layar utama: input path, shortcut [H] History & [?] Settings
+│   ├── setup_wizard/         # Wizard 5 langkah pertama kali (`setup_complete`)
+│   ├── scanner/              # Traversal direktori (`os.walk`), deteksi tech stack & hitung file
+│   ├── scan_result/          # Ringkasan hasil scan (total file & breakdown per bahasa)
+│   ├── history/              # Layar riwayat scan [H]
+│   ├── settings/             # Layar konfigurasi runtime [?] (username, severity, export dir, tema)
+│   ├── analyzer/             # (Planned) Aturan analisis per bahasa
+│   ├── findings/             # (Planned) Daftar, sortir, dan filter temuan
+│   └── report/               # (Planned) Statistik pandas & ekspor laporan PDF A4
+└── shared/                   # Kode & aset bersama untuk seluruh fitur
+    ├── assets/fonts/         # Font SIL OFL Doto & JetBrains Mono (.ttf)
+    ├── constants.py          # Nama app, tema, severities, daftar ekstensi, EXCLUDED_DIRS, manifest stack
+    ├── fonts.py              # Path font bersama & CLI `--install`
+    ├── database/             # Storage API terpusat (configs.json & history.csv di ~/.turity/)
+    └── ui/                   # Design system: palettes, theme, layout, components, keys, doto, demo
+tests/                        # Suite unit & integrasi (`unittest`)
+docs/                         # Dokumen SKPL, desain UI/UX, dan catatan implementasi
 ```
 
-User data lives in `~/.turity/` (created automatically on first run) and PDF
-reports default to `~/turity-reports/`:
+### Penyimpanan Data Runtime
 
-- `~/.turity/configs.json` — settings from the setup wizard and `[?] Settings`
-- `~/.turity/history.csv` — one row per scan session, shown in `[H] History`
+Data pengguna disimpan di luar folder proyek agar konfigurasi tetap aman saat update:
 
-Features must use `turity.shared.database` instead of opening those files
-directly. The shared UI has a component gallery and a developer guide:
+- `~/.turity/configs.json` — konfigurasi dari Setup Wizard & `[?] Settings`.
+- `~/.turity/history.csv` — catatan riwayat setiap sesi scan, dibaca oleh `[H] History`.
+- `~/turity-reports/` — direktori default untuk output laporan PDF.
+
+Semua fitur **wajib** mengakses data tersebut melalui `turity.shared.database` (jangan membuka file `~/.turity/` secara langsung).
+
+---
+
+## 3. Panduan Kontribusi
+
+### Alur Branch & Pull Request
+
+1. Buat branch baru dari `main` dengan format `feat/<fitur>/<nama>/v1` (atau `fix/<topik>`).
+2. Kerjakan perubahan hanya pada ruang lingkup fitur/modul terkait.
+3. Pastikan seluruh tes dan pengecekan lulus sebelum membuka PR.
+
+### Konvensi Kode & UI
+
+- **Penamaan:** gunakan `snake_case` untuk paket, modul, fungsi, dan variabel; `PascalCase` untuk class; `UPPER_SNAKE_CASE` untuk konstanta.
+- **Typing:** gunakan `from __future__ import annotations` dan built-in generics (`list[str]`, `dict[str, int]`, `str | None`).
+- **Ekspor paket:** setiap paket/subpaket memakai import eksplisit dan `__all__` di `__init__.py` (hindari lazy `__getattr__`).
+- **Shared UI:** bangun layar menggunakan `turity.shared.ui` (`components as c`, `layout`, `keys`, `theme`) dan token warna `t.*` — jangan hardcode warna hex di fitur. Lihat [turity/shared/ui/README.md](turity/shared/ui/README.md) dan [turity/shared/database/README.md](turity/shared/database/README.md).
+- **Konstanta bersama:** tambahkan daftar ekstensi, `EXCLUDED_DIRS`, manifest stack, atau konstanta lintas-fitur di `turity/shared/constants.py`.
+
+### Verifikasi Sebelum Commit / PR
+
+Jalankan perintah berikut di root repo:
 
 ```bash
-python -m turity.shared.ui.demo          # interactive gallery
-python -m turity.shared.ui.demo --check  # non-interactive verification
+python -m compileall -q turity
+python -m unittest discover -s tests -v
+python -m turity.shared.ui.demo --check
+git diff --check
 ```
-
-See `turity/shared/ui/README.md` and `turity/shared/database/README.md` for the
-contract every feature has to follow.
-
-## Module ownership (PDF section 3)
-
-| Original module | Location in this structure |
-|---|---|
-| `ui_tui.py` | `features/*/ui/` |
-| `scanner.py` | `features/scanner/` + `features/analyzer/` |
-| `manager.py` | `features/setup_wizard/database/` + `features/findings/` |
-| `reporter.py` | `features/report/` |
