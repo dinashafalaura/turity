@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Callable
+
 from rich.align import Align
+from rich.cells import cell_len
 from rich.console import Console, Group
 from rich.panel import Panel
 from rich.table import Table
@@ -69,15 +73,17 @@ def _homepage_body(
     ]
 
     input_state = state == STATE_INPUT
+    input_hint = "↵ Enter" if input_state else ""
     directory_heading = c.section_header(
         "DIRECTORY PATH TO SCAN",
         None if input_state else "VALIDATED",
     )
     directory_field = c.input_field(
         value=directory_path or "",
-        hint="↵ Enter" if input_state else "",
+        hint=input_hint,
         placeholder="Type directory path",
         focused=input_state,
+        max_width=max(8, card_width - 16 - cell_len(input_hint)),
     )
 
     if compact:
@@ -176,65 +182,113 @@ def _show_homepage(
     layout.show(console, frame)
 
 
-def run_homepage() -> None:
+def run_homepage(
+    console: Console | None = None,
+    key_reader: Callable[[], str] | None = None,
+) -> None:
     """Run Homepage input, validation, and READY-state shortcut handling."""
-    console = theme.make_console(theme.DEFAULT_THEME)
+    active_console = (
+        theme.make_console(theme.DEFAULT_THEME) if console is None else console
+    )
+    theme.ensure_console_theme(active_console, theme.DEFAULT_THEME)
     system_status = get_system_status()
-    notice = None
+    key_mode = key_reader is not None or keys.is_tty()
+    terminal_ctx = (
+        keys.raw_terminal() if key_reader is None else contextlib.nullcontext()
+    )
 
-    while True:
-        _show_homepage(console, system_status, STATE_INPUT, notice=notice)
-        notice = None
-        try:
-            directory_input = keys.ask_text(console, prompt="> ")
-        except KeyboardInterrupt:
-            interrupt_action = get_interrupt_action(STATE_INPUT)
-            if interrupt_action == ACTION_EXIT_APPLICATION:
-                console.clear()
-                return
-            raise
+    directory_value = ""
+    directory_path: str | None = None
+    notice: tuple[str, str, str] | None = None
+    current_state = STATE_INPUT
 
-        is_valid, validated_path, message = validate_directory_path(directory_input)
-        if is_valid and validated_path is not None:
-            directory_path = str(validated_path)
-            break
-        notice = (message, "error", "Directory")
+    try:
+        with terminal_ctx:
+            while True:
+                _show_homepage(
+                    active_console,
+                    system_status,
+                    STATE_INPUT,
+                    directory_path=directory_value,
+                    notice=notice,
+                )
 
-    while True:
-        _show_homepage(
-            console,
-            system_status,
-            STATE_READY,
-            directory_path=directory_path,
-            notice=notice,
-        )
-        notice = None
-        try:
-            key = keys.read_key()
-        except KeyboardInterrupt:
-            interrupt_action = get_interrupt_action(STATE_READY)
-            if interrupt_action == ACTION_EXIT_APPLICATION:
-                console.clear()
-                return
-            raise
+                if key_mode:
+                    pressed = keys.read_key(key_reader, lowercase=False)
 
-        action = get_shortcut_action(key, STATE_READY)
-        if action == ACTION_START_SCAN:
-            notice = (
-                "Scanning is unavailable because the Scanner feature "
-                "is not integrated yet.",
-                "warning",
-                "Scanner unavailable",
-            )
-        elif action == ACTION_OPEN_HISTORY:
-            notice = (
-                "History is unavailable because its screen is not integrated yet.",
-                "warning",
-                "History unavailable",
-            )
-        elif action == ACTION_OPEN_SETTINGS:
-            notice = (
-                "Settings is unavailable because its screen is not integrated yet.",
-                "warning",
-                "Settings unavailable",
-            )
+                    if pressed == keys.ENTER:
+                        is_valid, validated_path, message = validate_directory_path(
+                            directory_value
+                        )
+                        if is_valid and validated_path is not None:
+                            directory_path = str(validated_path)
+                            notice = None
+                            break
+                        notice = (message, "error", "Directory")
+                        continue
+
+                    if pressed == keys.BACKSPACE:
+                        directory_value = directory_value[:-1]
+                        notice = None
+                        continue
+
+                    if pressed == keys.CTRL_U:
+                        directory_value = ""
+                        notice = None
+                        continue
+
+                    if len(pressed) == 1:
+                        directory_value += pressed
+                        notice = None
+                    continue
+
+                directory_value = keys.read_line()
+                is_valid, validated_path, message = validate_directory_path(
+                    directory_value
+                )
+                if is_valid and validated_path is not None:
+                    directory_path = str(validated_path)
+                    notice = None
+                    break
+                notice = (message, "error", "Directory")
+
+            current_state = STATE_READY
+            while True:
+                _show_homepage(
+                    active_console,
+                    system_status,
+                    STATE_READY,
+                    directory_path=directory_path,
+                    notice=notice,
+                )
+                notice = None
+                key = keys.read_key(key_reader)
+
+                action = get_shortcut_action(key, STATE_READY)
+                if action == ACTION_START_SCAN:
+                    notice = (
+                        "Scanning is unavailable because the Scanner feature "
+                        "is not integrated yet.",
+                        "warning",
+                        "Scanner unavailable",
+                    )
+                elif action == ACTION_OPEN_HISTORY:
+                    notice = (
+                        "History is unavailable because its screen is not integrated yet.",
+                        "warning",
+                        "History unavailable",
+                    )
+                elif action == ACTION_OPEN_SETTINGS:
+                    notice = (
+                        "Settings is unavailable because its screen is not integrated yet.",
+                        "warning",
+                        "Settings unavailable",
+                    )
+    except KeyboardInterrupt:
+        if get_interrupt_action(current_state) == ACTION_EXIT_APPLICATION:
+            active_console.clear()
+            return
+        raise
+    except EOFError:
+        active_console.clear()
+        return
