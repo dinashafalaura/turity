@@ -389,6 +389,34 @@ class HomepageTests(unittest.TestCase):
         self.assertIn("ah", values)
         self.assertFalse(history_called)
 
+    def test_settings_shortcut_opens_settings_and_refreshes_on_save(self) -> None:
+        con = make_console()
+        calls: list[tuple[object, object]] = []
+        frames: list[tuple[str, str | None, tuple[str, str, str] | None]] = []
+
+        def fake_show(console, status, state, directory_path=None, notice=None):
+            frames.append((state, directory_path, notice))
+
+        def fake_settings(*, console=None, key_reader=None):
+            calls.append((console, key_reader))
+            return {"username": "Raka", "theme": "Light"}
+
+        key_iter = iter(["?", "\x03"])
+        with (
+            patch.object(homepage, "get_system_status", return_value=STATUS) as status_mock,
+            patch.object(homepage, "_show_homepage", side_effect=fake_show),
+        ):
+            homepage.run_homepage(
+                console=con,
+                key_reader=lambda: next(key_iter),
+                settings_runner=fake_settings,
+            )
+
+        self.assertEqual(len(calls), 1)
+        self.assertIs(calls[0][0], con)
+        self.assertEqual(status_mock.call_count, 2)
+        self.assertEqual(frames[-1][2], ("Settings saved.", "success", "Settings"))
+
 
 if __name__ == "__main__":
     unittest.main()

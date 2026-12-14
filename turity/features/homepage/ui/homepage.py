@@ -21,6 +21,7 @@ from turity.features.homepage.logic.directory_validation import (
 from turity.features.homepage.logic.navigation_shortcut import (
     ACTION_EXIT_APPLICATION,
     ACTION_OPEN_HISTORY,
+    ACTION_OPEN_SETTINGS,
     STATE_INPUT,
     STATE_READY,
     STATE_SCANNING,
@@ -34,6 +35,7 @@ from turity.features.scanner.logic.models import (
     STATUS_DONE,
     STATUS_ERR,
 )
+from turity.features.settings import run_settings
 from turity.shared.ui import components as c
 from turity.shared.ui import keys, layout, theme
 
@@ -253,6 +255,7 @@ def run_homepage(
     key_reader: Callable[[], str] | None = None,
     scan_runner: Callable[..., ScanResult | None] = run_scanner,
     history_runner: Callable[..., None] = run_history,
+    settings_runner: Callable[..., dict | None] = run_settings,
 ) -> None:
     """Run Homepage input and immediately launch scanning on Enter."""
     if console is None:
@@ -354,6 +357,26 @@ def run_homepage(
                                 active_console,
                                 key_reader=key_reader,
                             )
+                            dirty = True
+                            continue
+                        if shortcut == ACTION_OPEN_SETTINGS:
+                            saved = settings_runner(
+                                console=active_console,
+                                key_reader=key_reader,
+                            )
+                            if saved is not None:
+                                system_status = get_system_status()
+                                saved_theme = theme.resolve_theme_key(
+                                    saved.get("theme")
+                                )
+                                theme.ensure_console_theme(
+                                    active_console, saved_theme
+                                )
+                                notice = (
+                                    "Settings saved.",
+                                    "success",
+                                    "Settings",
+                                )
                             dirty = True
                             continue
 

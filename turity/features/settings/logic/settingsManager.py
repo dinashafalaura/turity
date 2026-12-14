@@ -123,7 +123,7 @@ def validate_pdf_dir(value: str) -> str | None:
 # Simpan perubahan
 # ---------------------------------------------------------------------------
 
-def save_settings(changes: dict) -> dict:
+def save_settings(changes: dict, config_path: Path | None = None) -> dict:
     """Gabungkan perubahan ke dalam konfigurasi dan tulis ke disk.
 
     Hanya key yang ada di dalam `changes` yang diubah; key lain dibiarkan
@@ -150,7 +150,7 @@ def save_settings(changes: dict) -> dict:
         except ValueError:
             changes["pdf_export_dir"] = raw   # path di luar home, simpan apa adanya
 
-    return update_config(changes)
+    return update_config(changes, path=config_path)
 
 
 def build_changes(username: str, severity_index: int, pdf_dir: str, theme_index: int) -> dict:

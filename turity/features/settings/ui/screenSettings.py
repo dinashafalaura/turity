@@ -8,6 +8,9 @@ Navigasi:
   Esc          — tutup tanpa menyimpan
 """
 
+from collections.abc import Callable
+from pathlib import Path
+
 import readchar
 from readchar import key
 
@@ -30,6 +33,7 @@ from turity.features.settings.logic.settingsManager import (
 )
 from turity.shared.constants import SEVERITIES as SEVERITY_NAMES, THEMES as THEMES_META
 from turity.shared.database import load_config
+from turity.shared.ui import keys, layout, theme
 from turity.shared.ui.theme import PALETTES
 
 ACCENT = "#ff0000"
@@ -115,25 +119,25 @@ def handle(state: State, k: str) -> str | None:
     d    = state.draft
 
     # Keluar tanpa menyimpan
-    if k == key.ESC:
+    if k in (key.ESC, keys.ESC, keys.CTRL_C, "\x03"):
         return "close"
 
     # Simpan (validasi dilakukan di run_settings)
-    if k in (key.ENTER, "\n"):
+    if k in (key.ENTER, keys.ENTER, "\n"):
         return "save"
 
     # Navigasi antar field
-    if k in (key.DOWN, key.TAB):
+    if k in (key.DOWN, keys.DOWN, key.TAB, keys.TAB):
         state.focus     = (state.focus + 1) % len(ORDER)
         state.error_msg = None
 
-    elif k == key.UP:
+    elif k in (key.UP, keys.UP):
         state.focus     = (state.focus - 1) % len(ORDER)
         state.error_msg = None
 
     # Edit field teks (operator / export_dir)
     elif name in TEXT_FIELDS:
-        if k in (key.BACKSPACE, "\x7f", "\x08"):
+        if k in (key.BACKSPACE, keys.BACKSPACE, "\x7f", "\x08"):
             d[name]         = d[name][:-1]
             state.error_msg = None
         elif len(k) == 1 and k.isprintable():
@@ -142,18 +146,18 @@ def handle(state: State, k: str) -> str | None:
 
     # Pilihan severity: ←/→ atau tekan angka 1–4
     elif name == "severity":
-        if k == key.LEFT:
+        if k in (key.LEFT, keys.LEFT):
             d["severity"] = cycle(_SEVERITY_UI, d["severity"], -1)
-        elif k == key.RIGHT:
+        elif k in (key.RIGHT, keys.RIGHT):
             d["severity"] = cycle(_SEVERITY_UI, d["severity"], 1)
         elif k in "1234":
             d["severity"] = int(k)
 
     # Pilihan tema: ←/→
     elif name == "theme":
-        if k == key.LEFT:
+        if k in (key.LEFT, keys.LEFT):
             d["theme"] = cycle(_THEMES_UI, d["theme"], -1)
-        elif k == key.RIGHT:
+        elif k in (key.RIGHT, keys.RIGHT):
             d["theme"] = cycle(_THEMES_UI, d["theme"], 1)
 
     return None
@@ -386,47 +390,74 @@ def _draft_to_changes(draft: dict) -> dict:
 # Runner utama
 # ---------------------------------------------------------------------------
 
-def run_settings() -> dict | None:
+def run_settings(
+    *,
+    console: Console | None = None,
+    key_reader: Callable[[], str] | None = None,
+    config_path: Path | None = None,
+) -> dict | None:
     """Jalankan layar Settings secara interaktif.
 
-    Muat konfigurasi dari disk, tampilkan UI dengan Live, lalu simpan ke
-    configs.json hanya jika user menekan Enter dan validasi lolos.
+    Muat konfigurasi dari disk, tampilkan UI, lalu simpan ke configs.json
+    hanya jika user menekan Enter dan validasi lolos.
 
     Returns:
         dict konfigurasi lengkap setelah disimpan, atau
-        None jika user menutup dengan Esc.
+        None jika user menutup dengan Esc / Ctrl+C.
     """
-    config  = load_config()
-    console = Console()
-    state   = State(_config_to_draft(config))
+    config = load_config(config_path)
+    active_console = (
+        console
+        if console is not None
+        else theme.make_console(theme.load_saved_theme_key(config_path))
+    )
+    state = State(_config_to_draft(config))
+
+    def _process_key(raw_key: str) -> tuple[bool, dict | None]:
+        action = handle(state, raw_key)
+        if action == "save":
+            err_u = validate_username(state.draft["operator"])
+            err_p = validate_pdf_dir(state.draft["export_dir"])
+
+            if err_u:
+                state.error_msg = err_u
+                state.focus = ORDER.index("operator")
+            elif err_p:
+                state.error_msg = err_p
+                state.focus = ORDER.index("export_dir")
+            else:
+                changes = _draft_to_changes(state.draft)
+                return True, save_settings(changes, config_path=config_path)
+        elif action == "close":
+            return True, None
+        return False, None
+
+    if key_reader is not None:
+        while True:
+            layout.show(active_console, render(state, active_console))
+            try:
+                pressed = keys.read_key(key_reader, lowercase=False)
+            except KeyboardInterrupt:
+                return None
+            done, result = _process_key(pressed)
+            if done:
+                return result
 
     with Live(
-        get_renderable=lambda: render(state, console),
-        console=console,
+        get_renderable=lambda: render(state, active_console),
+        console=active_console,
         screen=True,
         refresh_per_second=10,
     ) as live:
         while True:
-            action = handle(state, readchar.readkey())
-            live.refresh()
-
-            if action == "save":
-                # Validasi sebelum menulis ke disk
-                err_u = validate_username(state.draft["operator"])
-                err_p = validate_pdf_dir(state.draft["export_dir"])
-
-                if err_u:
-                    state.error_msg = err_u
-                    state.focus     = ORDER.index("operator")
-                elif err_p:
-                    state.error_msg = err_p
-                    state.focus     = ORDER.index("export_dir")
-                else:
-                    changes = _draft_to_changes(state.draft)
-                    return save_settings(changes)
-
-            elif action == "close":
+            try:
+                raw = readchar.readkey()
+            except KeyboardInterrupt:
                 return None
+            done, result = _process_key(raw)
+            live.refresh()
+            if done:
+                return result
 
 
 if __name__ == "__main__":
