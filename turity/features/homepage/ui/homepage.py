@@ -201,17 +201,20 @@ def run_homepage(
     directory_path: str | None = None
     notice: tuple[str, str, str] | None = None
     current_state = STATE_INPUT
+    dirty = True
 
     try:
         with terminal_ctx:
             while True:
-                _show_homepage(
-                    active_console,
-                    system_status,
-                    STATE_INPUT,
-                    directory_path=directory_value,
-                    notice=notice,
-                )
+                if dirty and (key_reader is not None or not keys.has_pending_input()):
+                    _show_homepage(
+                        active_console,
+                        system_status,
+                        STATE_INPUT,
+                        directory_path=directory_value,
+                        notice=notice,
+                    )
+                    dirty = False
 
                 if key_mode:
                     pressed = keys.read_key(key_reader, lowercase=False)
@@ -225,21 +228,25 @@ def run_homepage(
                             notice = None
                             break
                         notice = (message, "error", "Directory")
+                        dirty = True
                         continue
 
                     if pressed == keys.BACKSPACE:
                         directory_value = directory_value[:-1]
                         notice = None
+                        dirty = True
                         continue
 
                     if pressed == keys.CTRL_U:
                         directory_value = ""
                         notice = None
+                        dirty = True
                         continue
 
                     if len(pressed) == 1:
                         directory_value += pressed
                         notice = None
+                        dirty = True
                     continue
 
                 directory_value = keys.read_line()
@@ -251,6 +258,7 @@ def run_homepage(
                     notice = None
                     break
                 notice = (message, "error", "Directory")
+                dirty = True
 
             current_state = STATE_READY
             while True:

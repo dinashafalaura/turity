@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from rich.align import Align
+from rich.control import Control
 from rich.layout import Layout
 from rich.padding import Padding
 
@@ -99,6 +100,10 @@ def modal_screen(
     )
 
 def show(console, layout):
-    """Clear the terminal and draw one full screen."""
-    console.clear()
-    console.print(layout, height=console.height)
+    """Draw one full screen in-place to avoid clear-screen flicker."""
+    if console.is_terminal:
+        console.control(Control.home())
+        console.print(layout, height=console.height, end="")
+    else:
+        console.clear()
+        console.print(layout, height=console.height)

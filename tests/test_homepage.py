@@ -15,7 +15,7 @@ from turity.features.homepage.logic.navigation_shortcut import (
     STATE_READY,
 )
 from turity.features.homepage.ui import homepage
-from turity.shared.ui import theme
+from turity.shared.ui import layout, theme
 
 STATUS: dict[str, object] = {
     "username": "Asep",
@@ -50,7 +50,7 @@ class HomepageTests(unittest.TestCase):
         self.assertNotIn("Type directory path", text)
 
         long_con = make_console()
-        long_path = "/home/starbinge/Documents/UNI/DASPROG/testApp/some/deep/path"
+        long_path = "/tmp/turity-workspace/projects/ecommerce-api/some/very/deep/directory/path"
         long_body = homepage._homepage_body(
             STATUS, STATE_INPUT, long_path, None, 70, False
         )
@@ -167,6 +167,36 @@ class HomepageTests(unittest.TestCase):
                 directory_path=target,
                 notice=None,
             )
+
+    def test_ignored_keys_skip_redraw_and_layout_show_avoids_clear_on_tty(self) -> None:
+        key_iter = iter(["\x1b[200~", "a", "\x1b[A", "\x1b[201~", "\x03"])
+        values: list[str | None] = []
+
+        def fake_show(console, status, state, directory_path=None, notice=None):
+            values.append(directory_path)
+
+        with (
+            patch.object(homepage, "get_system_status", return_value=STATUS),
+            patch.object(homepage, "_show_homepage", side_effect=fake_show),
+        ):
+            homepage.run_homepage(
+                console=make_console(),
+                key_reader=lambda: next(key_iter),
+            )
+
+        self.assertEqual(values, ["", "a"])
+
+        tty_con = make_console()
+        with (
+            patch.object(type(tty_con), "is_terminal", property(lambda _self: True)),
+            patch.object(tty_con, "clear") as clear_mock,
+            patch.object(tty_con, "control") as control_mock,
+            patch.object(tty_con, "print") as print_mock,
+        ):
+            layout.show(tty_con, "frame")
+            clear_mock.assert_not_called()
+            control_mock.assert_called_once()
+            print_mock.assert_called_once_with("frame", height=34, end="")
 
 
 if __name__ == "__main__":

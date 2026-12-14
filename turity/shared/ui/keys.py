@@ -133,6 +133,18 @@ def is_tty() -> bool:
     return sys.stdin is not None and bool(sys.stdin.isatty())
 
 
+def has_pending_input() -> bool:
+    """Return True when buffered bytes (e.g. a paste) are waiting on TTY stdin."""
+    if select is None or not is_tty():
+        return False
+    try:
+        fd = sys.stdin.fileno()
+        rlist, _, _ = select.select([fd], [], [], 0)
+        return bool(rlist)
+    except (OSError, ValueError, io.UnsupportedOperation):
+        return False
+
+
 @contextlib.contextmanager
 def raw_terminal():
     """Keep stdin in cbreak mode across a key loop so typed keys do not echo."""
