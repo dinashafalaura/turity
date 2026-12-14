@@ -32,7 +32,8 @@ class TestSetupWizard(unittest.TestCase):
             patch("turity.features.setup_wizard.wizard.database.ensure_database") as ensure_mock,
             patch("turity.features.setup_wizard.wizard.database.update_config") as update_mock,
             patch(
-                "turity.features.setup_wizard.wizard.database.mark_setup_complete"
+                "turity.features.setup_wizard.wizard.database.mark_setup_complete",
+                side_effect=lambda: call_order.append("mark"),
             ) as complete_mock,
         ):
             result = run_setup_wizard(
@@ -45,7 +46,7 @@ class TestSetupWizard(unittest.TestCase):
         ensure_mock.assert_called_once()
         update_mock.assert_called_once_with({"username": "Asep", "theme": "Dark"})
         complete_mock.assert_called_once_with()
-        self.assertEqual(call_order, ["username", "theme", "permission"])
+        self.assertEqual(call_order, ["username", "theme", "permission", "mark"])
         self.assertEqual(
             result,
             {
@@ -134,29 +135,31 @@ class TestSetupWizard(unittest.TestCase):
         complete_mock.assert_not_called()
 
     def test_blocked_permission_tuple_fails_closed(self) -> None:
-        username_mock = Mock(side_effect=["Asep"])
-        theme_mock = Mock(side_effect=["Dark"])
-        permission_mock = Mock(side_effect=[(True, False, False)])
+        for blocked in ((True, False, False), (False, True, False)):
+            with self.subTest(blocked=blocked):
+                username_mock = Mock(side_effect=["Asep"])
+                theme_mock = Mock(side_effect=["Dark"])
+                permission_mock = Mock(side_effect=[blocked])
 
-        with (
-            tempfile.TemporaryDirectory() as tmpdir,
-            patch("turity.features.setup_wizard.wizard.database.ensure_database"),
-            patch("turity.features.setup_wizard.wizard.database.update_config"),
-            patch(
-                "turity.features.setup_wizard.wizard.database.mark_setup_complete"
-            ) as complete_mock,
-        ):
-            result = run_setup_wizard(
-                username_runner=username_mock,
-                theme_runner=theme_mock,
-                permission_runner=permission_mock,
-                project_dir=Path(tmpdir),
-            )
+                with (
+                    tempfile.TemporaryDirectory() as tmpdir,
+                    patch("turity.features.setup_wizard.wizard.database.ensure_database"),
+                    patch("turity.features.setup_wizard.wizard.database.update_config"),
+                    patch(
+                        "turity.features.setup_wizard.wizard.database.mark_setup_complete"
+                    ) as complete_mock,
+                ):
+                    result = run_setup_wizard(
+                        username_runner=username_mock,
+                        theme_runner=theme_mock,
+                        permission_runner=permission_mock,
+                        project_dir=Path(tmpdir),
+                    )
 
-        self.assertIsNone(result)
-        complete_mock.assert_not_called()
-        self.assertEqual(theme_mock.call_count, 1)
-        self.assertEqual(permission_mock.call_count, 1)
+                self.assertIsNone(result)
+                complete_mock.assert_not_called()
+                self.assertEqual(theme_mock.call_count, 1)
+                self.assertEqual(permission_mock.call_count, 1)
 
     def test_elevated_permission_tuple_fails_closed(self) -> None:
         username_mock = Mock(side_effect=["Asep"])

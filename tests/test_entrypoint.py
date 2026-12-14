@@ -108,6 +108,45 @@ class EntrypointTests(unittest.TestCase):
         self.assertEqual(code, 130)
         self.assertEqual(calls, ["setup"])
 
+    def test_eof_in_wizard_returns_130(self) -> None:
+        calls: list[str] = []
+
+        def setup() -> dict[str, object]:
+            calls.append("setup")
+            raise EOFError
+
+        def homepage() -> None:
+            calls.append("homepage")
+
+        code = main(
+            argv=[],
+            setup_runner=setup,
+            homepage_runner=homepage,
+            setup_required=lambda: True,
+        )
+
+        self.assertEqual(code, 130)
+        self.assertEqual(calls, ["setup"])
+
+    def test_keyboard_interrupt_in_homepage_returns_130(self) -> None:
+        def homepage() -> None:
+            raise KeyboardInterrupt
+
+        code = main(
+            argv=[],
+            setup_runner=lambda: {"username": "Asep"},
+            homepage_runner=homepage,
+            setup_required=lambda: False,
+        )
+
+        self.assertEqual(code, 130)
+
+    def test_unknown_flag_exits_with_code_2(self) -> None:
+        with self.assertRaises(SystemExit) as ctx:
+            main(argv=["--nope"])
+
+        self.assertEqual(ctx.exception.code, 2)
+
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
