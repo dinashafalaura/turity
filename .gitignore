@@ -35,3 +35,7 @@ output/*
 
 # Local runtime logs
 *.log
+
+# Windows virtual environment
+Lib/
+Scripts/
