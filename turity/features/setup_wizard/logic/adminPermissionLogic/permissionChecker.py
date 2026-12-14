@@ -1,11 +1,11 @@
 """Pengecekan izin sistem untuk fitur adminPermission.
 
-Tiga izin yang diperiksa:
+Dua izin akses file dan satu status privilege yang diperiksa:
   read_source  — Turity bisa membaca direktori proyek yang dipilih user.
   write_local  — Turity bisa menulis ke CONFIG_DIR (~/.turity) dan REPORT_DIR (~/turity-reports).
   elevated     — Proses saat ini berjalan sebagai Administrator (Windows) atau root (POSIX).
 
-Semua fungsi bersifat murni: tidak mengubah state apapun, hanya membaca OS.
+Semua fungsi bersifat read-only terhadap OS (tidak mengubah state atau izin file).
 """
 
 import os
@@ -14,11 +14,15 @@ from pathlib import Path
 
 from turity.shared.constants import CONFIG_DIR, REPORT_DIR
 
+# (read_source, write_local, elevated)
+PermissionResult = tuple[bool, bool, bool]
+
 
 def is_elevated() -> bool:
     """True bila proses berjalan sebagai Administrator (Windows) atau root (POSIX)."""
     if sys.platform == "win32":
         import ctypes
+
         try:
             return bool(ctypes.windll.shell32.IsUserAnAdmin())
         except Exception:
@@ -35,30 +39,26 @@ def can_write(path: Path) -> bool:
     """True bila folder (atau induk terdekat yang sudah ada) bisa ditulis.
 
     Jika `path` belum ada, naik ke induk terdekat yang sudah ada agar tidak
-    salah menolak direktori yang belum pernah dibuat.
+    salah menolak direktori yang belum pernah dibuat. Menolak file biasa.
     """
     target = path
     while not target.exists() and target != target.parent:
         target = target.parent
-    return os.access(target, os.W_OK)
+    return target.is_dir() and os.access(target, os.W_OK)
 
 
-def check_permissions(project_dir: Path) -> dict:
+def check_permissions(project_dir: Path) -> PermissionResult:
     """Periksa semua izin yang dibutuhkan Turity sekaligus.
 
     Args:
         project_dir: Direktori proyek yang akan di-scan.
 
     Returns:
-        dict dengan tiga key bool:
-            {
-                "read_source": bool,  # bisa baca project_dir
-                "write_local": bool,  # bisa tulis CONFIG_DIR dan REPORT_DIR
-                "elevated":    bool,  # proses berjalan dengan hak admin/root
-            }
+        (read_source, write_local, elevated)
     """
-    return {
-        "read_source": can_read(project_dir),
-        "write_local": can_write(CONFIG_DIR) and can_write(REPORT_DIR),
-        "elevated": is_elevated(),
-    }
+    target = project_dir.resolve(strict=False)
+    return (
+        can_read(target),
+        can_write(CONFIG_DIR) and can_write(REPORT_DIR),
+        is_elevated(),
+    )
