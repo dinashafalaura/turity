@@ -14,15 +14,18 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from turity.features.history import run_history
 from turity.features.homepage.logic.directory_validation import (
     validate_directory_path,
 )
 from turity.features.homepage.logic.navigation_shortcut import (
     ACTION_EXIT_APPLICATION,
+    ACTION_OPEN_HISTORY,
     STATE_INPUT,
     STATE_READY,
     STATE_SCANNING,
     get_interrupt_action,
+    get_shortcut_action,
 )
 from turity.features.homepage.logic.system_status import get_system_status
 from turity.features.scanner import ScanResult, run_scanner
@@ -132,9 +135,15 @@ def _homepage_body(
     return Group(title, Align.center(card))
 
 
-def _homepage_header(console: Console, state: str) -> Panel:
+def _homepage_header(
+    console: Console,
+    state: str,
+    *,
+    shortcuts_enabled: bool | None = None,
+) -> Panel:
     side_width = max(12, min(18, (console.width - 22) // 2))
-    shortcuts_enabled = state == STATE_READY
+    if shortcuts_enabled is None:
+        shortcuts_enabled = state == STATE_READY
     left = Align(
         layout.key_chip("H", "History", disabled=not shortcuts_enabled),
         align="left",
@@ -168,7 +177,7 @@ def _show_homepage(
         card_width,
         compact=console.height <= 24,
     )
-    if state == STATE_INPUT:
+    if state == STATE_INPUT and directory_path:
         hints = [("Enter", "Start scanning"), ("Ctrl+C", "Exit")]
     else:
         hints = [
@@ -180,7 +189,11 @@ def _show_homepage(
 
     frame = layout.screen(
         body,
-        _homepage_header(console, state),
+        _homepage_header(
+            console,
+            state,
+            shortcuts_enabled=not directory_path,
+        ),
         layout.footer(hints),
         center_body=True,
     )
@@ -239,6 +252,7 @@ def run_homepage(
     console: Console | None = None,
     key_reader: Callable[[], str] | None = None,
     scan_runner: Callable[..., ScanResult | None] = run_scanner,
+    history_runner: Callable[..., None] = run_history,
 ) -> None:
     """Run Homepage input and immediately launch scanning on Enter."""
     if console is None:
@@ -329,6 +343,19 @@ def run_homepage(
                         notice = _run_directory_submission(directory_value)
                         dirty = True
                         continue
+
+                    if not directory_value:
+                        shortcut = get_shortcut_action(
+                            pressed.lower() if len(pressed) == 1 else pressed,
+                            STATE_READY,
+                        )
+                        if shortcut == ACTION_OPEN_HISTORY:
+                            history_runner(
+                                active_console,
+                                key_reader=key_reader,
+                            )
+                            dirty = True
+                            continue
 
                     if pressed == keys.BACKSPACE:
                         directory_value = directory_value[:-1]

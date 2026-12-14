@@ -93,6 +93,40 @@ class ScanResultTests(unittest.TestCase):
         self.assertNotIn("Number of functions", lines)
         self.assertNotIn("Number of variables", lines)
 
+    def test_summary_includes_recorded_findings_when_available(self) -> None:
+        summary = ScanSummary(
+            total_files=142,
+            language_count=2,
+            languages_breakdown={},
+            total_findings=18,
+        )
+        con = theme.make_console("dark", width=100, height=34, record=True, file=io.StringIO())
+        con.print(
+            summary_frame(
+                con,
+                summary,
+                "/workspace/ecommerce-api",
+                scan_id="TR-006",
+                duration=222,
+            ),
+            height=34,
+        )
+        txt = con.export_text()
+        self.assertIn("Total findings", txt)
+        self.assertIn("18", txt)
+
+        lines = format_summary_lines(summary)
+        self.assertIn("Total findings: 18", lines)
+
+    def test_summary_hides_unavailable_findings(self) -> None:
+        summary = ScanSummary(
+            total_files=7,
+            language_count=1,
+            languages_breakdown={"Python": 7},
+        )
+        lines = "\n".join(format_summary_lines(summary))
+        self.assertNotIn("Total findings", lines)
+
     def test_empty_summary_shows_empty_state(self) -> None:
         con = theme.make_console("dark", width=100, height=34, record=True, file=io.StringIO())
         con.print(summary_frame(con, None, "/workspace/empty"), height=34)

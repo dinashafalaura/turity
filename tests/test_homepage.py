@@ -343,5 +343,52 @@ class HomepageTests(unittest.TestCase):
             self.assertEqual(frames[-1][0], STATE_INPUT)
 
 
+    def test_history_shortcut_opens_history_when_input_is_empty(self) -> None:
+        con = make_console()
+        calls: list[tuple[object, object]] = []
+
+        def fake_history(console, *, key_reader=None):
+            calls.append((console, key_reader))
+
+        key_iter = iter(["h", "\x03"])
+        with (
+            patch.object(homepage, "get_system_status", return_value=STATUS),
+            patch.object(homepage, "_show_homepage"),
+        ):
+            homepage.run_homepage(
+                console=con,
+                key_reader=lambda: next(key_iter),
+                history_runner=fake_history,
+            )
+
+        self.assertEqual(len(calls), 1)
+        self.assertIs(calls[0][0], con)
+
+    def test_h_is_typed_when_directory_input_has_text(self) -> None:
+        values: list[str | None] = []
+        history_called = False
+
+        def fake_show(console, status, state, directory_path=None, notice=None):
+            values.append(directory_path)
+
+        def fake_history(*args, **kwargs):
+            nonlocal history_called
+            history_called = True
+
+        key_iter = iter(["a", "h", "\x03"])
+        with (
+            patch.object(homepage, "get_system_status", return_value=STATUS),
+            patch.object(homepage, "_show_homepage", side_effect=fake_show),
+        ):
+            homepage.run_homepage(
+                console=make_console(),
+                key_reader=lambda: next(key_iter),
+                history_runner=fake_history,
+            )
+
+        self.assertIn("ah", values)
+        self.assertFalse(history_called)
+
+
 if __name__ == "__main__":
     unittest.main()
