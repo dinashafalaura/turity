@@ -1,9 +1,10 @@
 """Homepage screen and keyboard controller."""
 
-from typing import Optional, Tuple
+from __future__ import annotations
 
 from rich.align import Align
-from rich.console import Group
+from rich.console import Console, Group
+from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
@@ -25,7 +26,7 @@ from turity.shared.ui import components as c
 from turity.shared.ui import keys, layout, theme
 
 
-def _status_value(value):
+def _status_value(value: object) -> str:
     if value is None or value == "":
         return "N/A"
     return str(value)
@@ -39,13 +40,13 @@ def _status_pair(label: str, value: str) -> Text:
 
 
 def _homepage_body(
-    system_status: dict,
+    system_status: dict[str, object],
     state: str,
-    directory_path: Optional[str],
-    notice: Optional[Tuple[str, str, str]],
+    directory_path: str | None,
+    notice: tuple[str, str, str] | None,
     card_width: int,
     compact: bool,
-):
+) -> Group:
     config_valid = system_status.get("is_config_valid")
     if config_valid is True:
         config_status = "Valid"
@@ -55,9 +56,7 @@ def _homepage_body(
         config_status = "Not available"
 
     timeout = system_status.get("timeout_seconds")
-    timeout_status = (
-        f"{timeout} seconds" if timeout is not None else "N/A"
-    )
+    timeout_status = f"{timeout} seconds" if timeout is not None else "N/A"
     status_items = [
         ("User", _status_value(system_status.get("username"))),
         (
@@ -100,16 +99,12 @@ def _homepage_body(
     card_items = [directory_heading, directory_field]
     if not compact:
         card_items.append(Text(""))
-    card_items.extend(
-        [c.section_header("SYSTEM STATUS"), *status_content]
-    )
+    card_items.extend([c.section_header("SYSTEM STATUS"), *status_content])
     if notice is not None:
         message, tone, notice_title = notice
         if not compact:
             card_items.append(Text(""))
-        card_items.append(
-            c.banner(message, tone=tone, title=notice_title)
-        )
+        card_items.append(c.banner(message, tone=tone, title=notice_title))
 
     title = Group(
         Align.center(Text("T U R I T Y", style="t.title")),
@@ -126,13 +121,11 @@ def _homepage_body(
     return Group(title, Align.center(card))
 
 
-def _homepage_header(console, state: str):
+def _homepage_header(console: Console, state: str) -> Panel:
     side_width = max(12, min(18, (console.width - 22) // 2))
     shortcuts_enabled = state == STATE_READY
     left = Align(
-        layout.key_chip(
-            "H", "History", disabled=not shortcuts_enabled
-        ),
+        layout.key_chip("H", "History", disabled=not shortcuts_enabled),
         align="left",
         width=side_width,
         pad=False,
@@ -149,12 +142,12 @@ def _homepage_header(console, state: str):
 
 
 def _show_homepage(
-    console,
-    system_status: dict,
+    console: Console,
+    system_status: dict[str, object],
     state: str,
-    directory_path: Optional[str] = None,
-    notice: Optional[Tuple[str, str, str]] = None,
-):
+    directory_path: str | None = None,
+    notice: tuple[str, str, str] | None = None,
+) -> None:
     card_width = max(1, min(70, console.width - 8, int(console.width * 0.62)))
     body = _homepage_body(
         system_status,
@@ -183,7 +176,7 @@ def _show_homepage(
     layout.show(console, frame)
 
 
-def run_homepage():
+def run_homepage() -> None:
     """Run Homepage input, validation, and READY-state shortcut handling."""
     console = theme.make_console(theme.DEFAULT_THEME)
     system_status = get_system_status()
@@ -201,11 +194,11 @@ def run_homepage():
                 return
             raise
 
-        validation = validate_directory_path(directory_input)
-        if validation.is_valid:
-            directory_path = str(validation.path)
+        is_valid, validated_path, message = validate_directory_path(directory_input)
+        if is_valid and validated_path is not None:
+            directory_path = str(validated_path)
             break
-        notice = (validation.message, "error", "Directory")
+        notice = (message, "error", "Directory")
 
     while True:
         _show_homepage(

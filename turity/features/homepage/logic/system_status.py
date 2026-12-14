@@ -1,10 +1,17 @@
 """Homepage status information sourced from the shared configuration."""
 
+from __future__ import annotations
+
 from turity.shared import database
 
 
-def get_system_status() -> dict:
-    """Return configuration and validation status for the Homepage UI."""
+def get_system_status() -> dict[str, object]:
+    """Return configuration and validation status for the Homepage UI.
+
+    Returns:
+        Mapping of display status fields loaded from shared config, using
+        ``None`` when a setting or section is unavailable.
+    """
     config = database.load_config()
     config_errors = database.validate_config(config)
 
