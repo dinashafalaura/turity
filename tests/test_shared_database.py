@@ -112,6 +112,8 @@ class TestSharedDatabase(unittest.TestCase):
                 patch("turity.shared.database.lifecycle.HISTORY_PATH", hist_path),
             ):
                 database.update_config({"username": "Custom"})
+                database.mark_setup_complete()
+                self.assertFalse(database.setup_required())
                 database.append_history({"project_path": "/tmp/app"})
                 lifecycle.reset_database()
 
@@ -119,7 +121,26 @@ class TestSharedDatabase(unittest.TestCase):
                     database.load_config()["username"],
                     database.DEFAULT_CONFIG["username"],
                 )
+                self.assertTrue(database.setup_required())
                 self.assertEqual(database.read_history(), [])
+
+    def test_setup_marker_round_trip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "configs.json"
+            self.assertTrue(database.setup_required(path))
+            database.mark_setup_complete(path)
+            self.assertFalse(database.setup_required(path))
+            self.assertIs(database.load_config(path)["setup_complete"], True)
+
+    def test_old_config_upgrades_setup_complete_to_false(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "configs.json"
+            path.write_text(json.dumps({"username": "Asep"}), encoding="utf-8")
+
+            loaded = database.load_config(path)
+            self.assertEqual(loaded["username"], "Asep")
+            self.assertIs(loaded["setup_complete"], False)
+            self.assertTrue(database.setup_required(path))
 
 
 if __name__ == "__main__":  # pragma: no cover

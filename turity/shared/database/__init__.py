@@ -21,7 +21,9 @@ from turity.shared.database.config_storage import (
     PROVIDERS,
     enabled_languages,
     load_config,
+    mark_setup_complete,
     save_config,
+    setup_required,
     update_config,
     validate_config,
 )
@@ -49,11 +51,13 @@ __all__ = [
     "ensure_database",
     "find_history",
     "load_config",
+    "mark_setup_complete",
     "next_scan_id",
     "read_history",
     "reset_database",
     "save_config",
     "set_history_pdf",
+    "setup_required",
     "update_config",
     "validate_config",
 ]

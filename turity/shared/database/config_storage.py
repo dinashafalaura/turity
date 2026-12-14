@@ -15,6 +15,7 @@ SCHEMA_VERSION = 1
 # automatically by load_config().
 DEFAULT_CONFIG = {
     "schema_version": SCHEMA_VERSION,
+    "setup_complete": False,
     "username": "Dina",
     # Owned by the theme module. Kept as the current display value.
     "theme": "Dark",
@@ -119,3 +120,13 @@ def validate_config(config=None):
         ):
             problems.append("scan.timeout_seconds must be a positive integer")
     return problems
+
+
+def setup_required(path=None):
+    """Return True until the setup wizard has completed successfully."""
+    return not bool(load_config(path).get("setup_complete"))
+
+
+def mark_setup_complete(path=None):
+    """Persist that the setup wizard finished successfully."""
+    return update_config({"setup_complete": True}, path)

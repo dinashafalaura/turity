@@ -187,10 +187,13 @@ def run_homepage(
     key_reader: Callable[[], str] | None = None,
 ) -> None:
     """Run Homepage input, validation, and READY-state shortcut handling."""
-    active_console = (
-        theme.make_console(theme.DEFAULT_THEME) if console is None else console
-    )
-    theme.ensure_console_theme(active_console, theme.DEFAULT_THEME)
+    if console is None:
+        theme_key = theme.load_saved_theme_key()
+        active_console = theme.make_console(theme_key)
+    else:
+        theme_key = theme.DEFAULT_THEME
+        active_console = console
+    theme.ensure_console_theme(active_console, theme_key)
     system_status = get_system_status()
     key_mode = key_reader is not None or keys.is_tty()
     terminal_ctx = (

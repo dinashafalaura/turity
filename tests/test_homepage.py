@@ -198,6 +198,34 @@ class HomepageTests(unittest.TestCase):
             control_mock.assert_called_once()
             print_mock.assert_called_once_with("frame", height=34, end="")
 
+    def test_run_homepage_uses_saved_theme_when_console_not_provided(self) -> None:
+        con = make_console()
+        with (
+            patch.object(homepage, "get_system_status", return_value=STATUS),
+            patch.object(homepage, "_show_homepage"),
+            patch.object(
+                homepage.theme, "load_saved_theme_key", return_value="light"
+            ) as load_theme,
+            patch.object(
+                homepage.theme, "make_console", return_value=con
+            ) as make_console_mock,
+        ):
+            homepage.run_homepage(key_reader=lambda: "\x03")
+
+        load_theme.assert_called_once_with()
+        make_console_mock.assert_called_once_with("light")
+
+    def test_injected_console_skips_loading_saved_theme(self) -> None:
+        con = make_console()
+        with (
+            patch.object(homepage, "get_system_status", return_value=STATUS),
+            patch.object(homepage, "_show_homepage"),
+            patch.object(homepage.theme, "load_saved_theme_key") as load_theme,
+        ):
+            homepage.run_homepage(console=con, key_reader=lambda: "\x03")
+
+        load_theme.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
