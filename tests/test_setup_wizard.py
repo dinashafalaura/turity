@@ -31,6 +31,9 @@ class TestSetupWizard(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmpdir,
             patch("turity.features.setup_wizard.wizard.database.ensure_database") as ensure_mock,
             patch("turity.features.setup_wizard.wizard.database.update_config") as update_mock,
+            patch(
+                "turity.features.setup_wizard.wizard.database.mark_setup_complete"
+            ) as complete_mock,
         ):
             result = run_setup_wizard(
                 username_runner=username_runner,
@@ -41,6 +44,7 @@ class TestSetupWizard(unittest.TestCase):
 
         ensure_mock.assert_called_once()
         update_mock.assert_called_once_with({"username": "Asep", "theme": "Dark"})
+        complete_mock.assert_called_once_with()
         self.assertEqual(call_order, ["username", "theme", "permission"])
         self.assertEqual(
             result,
@@ -60,6 +64,9 @@ class TestSetupWizard(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmpdir,
             patch("turity.features.setup_wizard.wizard.database.ensure_database"),
             patch("turity.features.setup_wizard.wizard.database.update_config"),
+            patch(
+                "turity.features.setup_wizard.wizard.database.mark_setup_complete"
+            ) as complete_mock,
         ):
             result = run_setup_wizard(
                 username_runner=username_mock,
@@ -68,6 +75,7 @@ class TestSetupWizard(unittest.TestCase):
                 project_dir=Path(tmpdir),
             )
 
+        complete_mock.assert_called_once_with()
         self.assertEqual(username_mock.call_count, 1)
         self.assertEqual(theme_mock.call_count, 2)
         self.assertEqual(permission_mock.call_count, 2)
@@ -89,6 +97,9 @@ class TestSetupWizard(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmpdir,
             patch("turity.features.setup_wizard.wizard.database.ensure_database"),
             patch("turity.features.setup_wizard.wizard.database.update_config"),
+            patch(
+                "turity.features.setup_wizard.wizard.database.mark_setup_complete"
+            ) as complete_mock,
         ):
             result = run_setup_wizard(
                 username_runner=username_mock,
@@ -97,10 +108,30 @@ class TestSetupWizard(unittest.TestCase):
                 project_dir=Path(tmpdir),
             )
 
+        complete_mock.assert_called_once_with()
         self.assertEqual(username_mock.call_count, 2)
         self.assertEqual(theme_mock.call_count, 2)
         self.assertEqual(permission_mock.call_count, 1)
         self.assertEqual(result["username"], "Budi")
+
+    def test_cancelled_wizard_does_not_mark_setup_complete(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch("turity.features.setup_wizard.wizard.database.ensure_database"),
+            patch("turity.features.setup_wizard.wizard.database.update_config"),
+            patch(
+                "turity.features.setup_wizard.wizard.database.mark_setup_complete"
+            ) as complete_mock,
+        ):
+            result = run_setup_wizard(
+                username_runner=lambda: None,
+                theme_runner=lambda: "Dark",
+                permission_runner=lambda _target: (True, True, False),
+                project_dir=Path(tmpdir),
+            )
+
+        self.assertIsNone(result)
+        complete_mock.assert_not_called()
 
     def test_blocked_permission_tuple_fails_closed(self) -> None:
         username_mock = Mock(side_effect=["Asep"])
@@ -111,6 +142,9 @@ class TestSetupWizard(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmpdir,
             patch("turity.features.setup_wizard.wizard.database.ensure_database"),
             patch("turity.features.setup_wizard.wizard.database.update_config"),
+            patch(
+                "turity.features.setup_wizard.wizard.database.mark_setup_complete"
+            ) as complete_mock,
         ):
             result = run_setup_wizard(
                 username_runner=username_mock,
@@ -120,6 +154,7 @@ class TestSetupWizard(unittest.TestCase):
             )
 
         self.assertIsNone(result)
+        complete_mock.assert_not_called()
         self.assertEqual(theme_mock.call_count, 1)
         self.assertEqual(permission_mock.call_count, 1)
 
@@ -132,6 +167,9 @@ class TestSetupWizard(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmpdir,
             patch("turity.features.setup_wizard.wizard.database.ensure_database"),
             patch("turity.features.setup_wizard.wizard.database.update_config"),
+            patch(
+                "turity.features.setup_wizard.wizard.database.mark_setup_complete"
+            ) as complete_mock,
         ):
             result = run_setup_wizard(
                 username_runner=username_mock,
@@ -141,6 +179,7 @@ class TestSetupWizard(unittest.TestCase):
             )
 
         self.assertIsNone(result)
+        complete_mock.assert_not_called()
         self.assertEqual(theme_mock.call_count, 1)
         self.assertEqual(permission_mock.call_count, 1)
 

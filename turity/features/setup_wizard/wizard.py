@@ -42,6 +42,8 @@ def run_setup_wizard(
                 # Contract violation: the gate should only return ready tuples.
                 return None
 
+            database.mark_setup_complete()
+
             return {
                 "username": username,
                 "theme": theme_name,

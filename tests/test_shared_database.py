@@ -121,6 +121,14 @@ class TestSharedDatabase(unittest.TestCase):
                 )
                 self.assertEqual(database.read_history(), [])
 
+    def test_setup_marker_round_trip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "configs.json"
+            self.assertTrue(database.setup_required(path))
+            database.mark_setup_complete(path)
+            self.assertFalse(database.setup_required(path))
+            self.assertTrue(database.load_config(path)["setup_complete"])
+
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
