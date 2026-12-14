@@ -149,3 +149,8 @@ def ensure_console_theme(console: Console, theme_key: str | None) -> None:
         console.get_style("t.screen")
     except MissingStyle:
         console.push_theme(Theme(build_styles(theme_key)))
+
+
+def apply_console_theme(console: Console, theme_key: str | None) -> None:
+    """Apply (or switch) the shared `t.*` styles on an existing Console."""
+    console.push_theme(Theme(build_styles(resolve_theme_key(theme_key))))
