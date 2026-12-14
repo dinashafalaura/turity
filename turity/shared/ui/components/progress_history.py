@@ -147,7 +147,13 @@ def history_findings_text(record):
     )
     return text
 
-def history_table(records, selected_index=0, max_rows=None, compact=False):
+def history_table(
+    records,
+    selected_index=0,
+    max_rows=None,
+    compact=False,
+    show_date=True,
+):
     """Scan history table. `records` comes from storage.read_history()."""
     table = Table(
         expand=True,
@@ -157,8 +163,15 @@ def history_table(records, selected_index=0, max_rows=None, compact=False):
         border_style="t.border",
         row_styles=None,
     )
-    table.add_column("DATE & TIME", no_wrap=True)
-    table.add_column("DIRECTORY PATH", ratio=2, overflow="ellipsis", no_wrap=True)
+    if show_date:
+        table.add_column("DATE & TIME", no_wrap=True)
+    table.add_column(
+        "DIRECTORY PATH",
+        ratio=2,
+        min_width=18,
+        overflow="ellipsis",
+        no_wrap=True,
+    )
     table.add_column("STATUS", no_wrap=True)
     table.add_column("VULNERABILITIES", no_wrap=True)
     if not compact:
@@ -169,15 +182,31 @@ def history_table(records, selected_index=0, max_rows=None, compact=False):
         record = records[index]
         selected = index == selected_index
         status_style = "t.ok" if record.get("status") == "DONE" else "t.error"
-        cells = [
-            Text(
-                ("▸ " if selected else "  ") + record["date"],
-                style="t.title" if selected else "t.text",
-            ),
-            Text(record["directory"], style="t.text"),
-            Text(record["status"], style=status_style),
-            history_findings_text(record),
-        ]
+        cells = []
+        if show_date:
+            cells.append(
+                Text(
+                    ("▸ " if selected else "  ") + record["date"],
+                    style="t.title" if selected else "t.text",
+                )
+            )
+        else:
+            cells.append(
+                Text(
+                    ("▸ " if selected else "  ") + record["directory"],
+                    style="t.title" if selected else "t.text",
+                    overflow="ellipsis",
+                    no_wrap=True,
+                )
+            )
+        if show_date:
+            cells.append(Text(record["directory"], style="t.text"))
+        cells.extend(
+            [
+                Text(record["status"], style=status_style),
+                history_findings_text(record),
+            ]
+        )
         if not compact:
             cells.append(
                 Text(format_duration(record["duration_seconds"]), style="t.muted")
@@ -187,8 +216,8 @@ def history_table(records, selected_index=0, max_rows=None, compact=False):
             )
         table.add_row(*cells, style="t.selected" if selected else None)
     if not records:
-        cells = [Text("  No scans yet.", style="t.muted")] + [""] * (
-            3 if compact else 5
+        table.add_row(
+            Text("  No scans yet.", style="t.muted"),
+            *[""] * (len(table.columns) - 1),
         )
-        table.add_row(*cells)
     return table

@@ -14,6 +14,7 @@ class ScanSummary:
     languages_breakdown: dict[str, int]
     total_functions: int | None = None
     total_variables: int | None = None
+    total_findings: int | None = None
 
 
 LANGUAGE_TAGS: dict[str, tuple[str, int]] = {
@@ -58,6 +59,8 @@ def format_summary_lines(summary: ScanSummary) -> list[str]:
         lines.append(f"Number of functions: {summary.total_functions}")
     if summary.total_variables is not None:
         lines.append(f"Number of variables: {summary.total_variables}")
+    if summary.total_findings is not None:
+        lines.append(f"Total findings: {summary.total_findings}")
     lines.append(f"Language variety: {summary.language_count}")
     lines.append(f"Files by language: {breakdown_text}")
     return lines

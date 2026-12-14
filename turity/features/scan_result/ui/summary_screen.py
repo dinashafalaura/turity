@@ -45,6 +45,7 @@ def is_empty_summary(summary: ScanSummary | None) -> bool:
         summary.total_files == 0
         and (summary.total_functions or 0) == 0
         and (summary.total_variables or 0) == 0
+        and (summary.total_findings or 0) == 0
         and summary.language_count == 0
         and not summary.languages_breakdown
     )
@@ -76,6 +77,15 @@ def build_summary_items(summary: ScanSummary) -> list[dict[str, object]]:
                 "tag": "VAR",
                 "label": "Number of variables",
                 "value": str(summary.total_variables),
+            }
+        )
+    if summary.total_findings is not None:
+        items.append(
+            {
+                "kind": "metric",
+                "tag": "VULN",
+                "label": "Total findings",
+                "value": str(summary.total_findings),
             }
         )
     items.append(
