@@ -16,7 +16,7 @@ from pathlib import Path
 
 from rich.align import Align
 from rich.cells import cell_len
-from rich.console import Console, Group
+from rich.console import Console
 from rich.layout import Layout
 from rich.table import Table
 from rich.text import Text
@@ -28,7 +28,6 @@ from turity.features.scanner.database.scan_repository import (
 from turity.features.scanner.logic.models import (
     PHASE_DISCOVERING,
     STATUS_CANCELLED,
-    STATUS_DONE,
     STATUS_ERR,
     ScanConfig,
     ScanProgress,
@@ -56,7 +55,9 @@ def _format_mm_ss(seconds: float) -> str:
     return f"{mins:02d}:{secs:02d}"
 
 
-def _card_dimensions(width: int, height: int) -> tuple[int, tuple[int, int], int, bool, bool]:
+def _card_dimensions(
+    width: int, height: int
+) -> tuple[int, tuple[int, int], int, bool, bool]:
     compact_w = width < 70
     if compact_w:
         card_width = max(1, min(70, width - 4))
@@ -96,9 +97,7 @@ def _build_lock_notice(
     else:
         short_notice = f"History [H] disabled · Timeout {limit_str}"
         caption = c.middle_truncate(short_notice, max(10, inner_width - 2))
-    return Align.center(
-        Text(f" {caption} ", style="t.banner.warn.muted", no_wrap=True)
-    )
+    return Align.center(Text(f" {caption} ", style="t.banner.warn.muted", no_wrap=True))
 
 
 def build_scanning_screen(
@@ -111,11 +110,16 @@ def build_scanning_screen(
     height: int = 34,
 ) -> Layout:
     """Build Screen 02 (Figma 2229:50) for discovery or active progress."""
-    card_width, padding, inner_width, compact, compact_w = _card_dimensions(width, height)
+    card_width, padding, inner_width, compact, compact_w = _card_dimensions(
+        width, height
+    )
     target_str = str(config.target_dir)
 
     if progress.total_files > 0:
-        pct = max(0, min(100, int(round((progress.files_scanned / progress.total_files) * 100))))
+        pct = max(
+            0,
+            min(100, int(round((progress.files_scanned / progress.total_files) * 100))),
+        )
     else:
         pct = 0
 
@@ -150,9 +154,7 @@ def build_scanning_screen(
     if not compact:
         items.append(Text(""))
     items.append(
-        _build_lock_notice(
-            config.timeout_seconds, inner_width, esc_confirm=esc_confirm
-        )
+        _build_lock_notice(config.timeout_seconds, inner_width, esc_confirm=esc_confirm)
     )
 
     panel = c.card(*items, width=card_width, padding=padding)
@@ -183,7 +185,9 @@ def build_scan_summary_screen(
     height: int = 34,
 ) -> Layout:
     """Build completion summary or alert-error pop-up card."""
-    card_width, padding, inner_width, compact, compact_w = _card_dimensions(width, height)
+    card_width, padding, inner_width, compact, compact_w = _card_dimensions(
+        width, height
+    )
     is_compact_summary = compact_w or height <= 20
 
     if result.status == STATUS_ERR:
@@ -228,7 +232,9 @@ def build_scan_summary_screen(
 
     files_label = _format_files_summary(result)
     stack_label = ", ".join(result.tech_stack) if result.tech_stack else "None detected"
-    scan_meta = f"{result.scan_id or 'N/A'} · {c.format_duration(result.duration_seconds)}"
+    scan_meta = (
+        f"{result.scan_id or 'N/A'} · {c.format_duration(result.duration_seconds)}"
+    )
 
     warn_msg: str | None = None
     warn_title = "WARN"
@@ -463,9 +469,7 @@ def run_scanner(
 
     stop_event = cancel_event if cancel_event is not None else threading.Event()
     interactive_tty = key_reader is None and poll_key is None and keys.is_tty()
-    terminal_ctx = (
-        keys.raw_terminal() if interactive_tty else contextlib.nullcontext()
-    )
+    terminal_ctx = keys.raw_terminal() if interactive_tty else contextlib.nullcontext()
     started_at = time.monotonic()
 
     result: ScanResult | None = None
@@ -526,7 +530,8 @@ def run_scanner(
                                 press_now = time.monotonic()
                                 if (
                                     esc_armed_at is not None
-                                    and (press_now - esc_armed_at) <= ESC_CONFIRM_WINDOW_SECONDS
+                                    and (press_now - esc_armed_at)
+                                    <= ESC_CONFIRM_WINDOW_SECONDS
                                 ):
                                     stop_event.set()
                                 else:
