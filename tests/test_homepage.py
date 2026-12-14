@@ -416,6 +416,10 @@ class HomepageTests(unittest.TestCase):
         self.assertIs(calls[0][0], con)
         self.assertEqual(status_mock.call_count, 2)
         self.assertEqual(frames[-1][2], ("Settings saved.", "success", "Settings"))
+        self.assertEqual(
+            con.get_style("t.screen").bgcolor.name,
+            homepage.theme.PALETTES["light"]["bg"],
+        )
 
 
 if __name__ == "__main__":

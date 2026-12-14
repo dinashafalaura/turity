@@ -369,9 +369,10 @@ def run_homepage(
                                 saved_theme = theme.resolve_theme_key(
                                     saved.get("theme")
                                 )
-                                theme.ensure_console_theme(
+                                theme.apply_console_theme(
                                     active_console, saved_theme
                                 )
+                                active_console.clear()
                                 notice = (
                                     "Settings saved.",
                                     "success",
