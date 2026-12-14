@@ -15,6 +15,7 @@ from turity.features.homepage.logic.navigation_shortcut import (
     STATE_READY,
 )
 from turity.features.homepage.ui import homepage
+from turity.features.scanner.logic.models import STATUS_DONE, ScanResult
 from turity.shared.ui import layout, theme
 
 STATUS: dict[str, object] = {
@@ -60,7 +61,7 @@ class HomepageTests(unittest.TestCase):
         self.assertIn("█", long_text)
         self.assertIn("↵ Enter", long_text)
 
-    def test_typing_updates_field_and_enters_ready(self) -> None:
+    def test_typing_updates_field_and_starts_scan_immediately_on_enter(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             target = str(Path(tmpdir))
             key_iter = iter([*target, "\r", "\x03"])
@@ -69,6 +70,22 @@ class HomepageTests(unittest.TestCase):
             def fake_show(console, status, state, directory_path=None, notice=None):
                 frames.append((state, directory_path, notice))
 
+            def fake_scan(path: Path, *, console=None, key_reader=None) -> ScanResult:
+                return ScanResult(
+                    scan_id="TR-001",
+                    status=STATUS_DONE,
+                    directory_name=path.name,
+                    directory_path=str(path),
+                    total_files=2,
+                    discovered_files=2,
+                    truncated_by_max_files=False,
+                    tech_stack=["Python"],
+                    languages=["Python"],
+                    duration_seconds=1,
+                    skipped_files=0,
+                    warnings=[],
+                )
+
             with (
                 patch.object(homepage, "get_system_status", return_value=STATUS),
                 patch.object(homepage, "_show_homepage", side_effect=fake_show),
@@ -76,33 +93,37 @@ class HomepageTests(unittest.TestCase):
                 homepage.run_homepage(
                     console=make_console(),
                     key_reader=lambda: next(key_iter),
+                    scan_runner=fake_scan,
                 )
 
             self.assertIn((STATE_INPUT, target[:-1], None), frames)
             self.assertIn((STATE_INPUT, target, None), frames)
-            self.assertIn((STATE_READY, target, None), frames)
+            self.assertFalse(any(state == STATE_READY for state, _, _ in frames))
 
-    def test_invalid_path_keeps_value_and_shows_error(self) -> None:
+    def test_invalid_path_shows_error_popup_and_returns_to_homepage(self) -> None:
         missing = "/definitely-not-a-turity-directory"
-        key_iter = iter([*missing, "\r", "\x03"])
+        # Enter submits invalid path -> popup shown -> Enter dismisses popup -> Ctrl+C exits
+        key_iter = iter([*missing, "\r", "\r", "\x03"])
         frames: list[tuple[str, str | None, tuple[str, str, str] | None]] = []
 
         def fake_show(console, status, state, directory_path=None, notice=None):
             frames.append((state, directory_path, notice))
 
+        con = make_console()
         with (
             patch.object(homepage, "get_system_status", return_value=STATUS),
             patch.object(homepage, "_show_homepage", side_effect=fake_show),
         ):
             homepage.run_homepage(
-                console=make_console(),
+                console=con,
                 key_reader=lambda: next(key_iter),
             )
 
+        popup_text = con.export_text()
+        self.assertIn("INVALID DIRECTORY", popup_text)
+        self.assertIn("does not exist", popup_text)
         self.assertEqual(frames[-1][0], STATE_INPUT)
         self.assertEqual(frames[-1][1], missing)
-        self.assertIsNotNone(frames[-1][2])
-        self.assertIn("does not exist", frames[-1][2][0])
 
     def test_backspace_and_ctrl_u_edit_the_value(self) -> None:
         key_iter = iter(["a", "b", "\x7f", "c", "\x15", "\x03"])
@@ -146,26 +167,48 @@ class HomepageTests(unittest.TestCase):
     def test_non_tty_uses_read_line(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             target = str(Path(tmpdir))
+            called: list[Path] = []
+
+            def fake_scan(path: Path, *, console=None, key_reader=None) -> ScanResult:
+                called.append(path)
+                return ScanResult(
+                    scan_id="TR-002",
+                    status=STATUS_DONE,
+                    directory_name=path.name,
+                    directory_path=str(path),
+                    total_files=1,
+                    discovered_files=1,
+                    truncated_by_max_files=False,
+                    tech_stack=["Python"],
+                    languages=["Python"],
+                    duration_seconds=0,
+                    skipped_files=0,
+                    warnings=[],
+                )
 
             with (
                 patch.object(homepage, "get_system_status", return_value=STATUS),
                 patch.object(homepage.keys, "is_tty", return_value=False),
-                patch.object(homepage.keys, "read_line", return_value=target),
                 patch.object(
                     homepage.keys,
-                    "read_key",
-                    side_effect=KeyboardInterrupt,
+                    "read_line",
+                    side_effect=[target, EOFError],
                 ),
                 patch.object(homepage, "_show_homepage") as show,
             ):
-                homepage.run_homepage(console=make_console())
+                homepage.run_homepage(console=make_console(), scan_runner=fake_scan)
 
+            self.assertEqual(called, [Path(target)])
             show.assert_any_call(
                 ANY,
                 STATUS,
-                STATE_READY,
+                STATE_INPUT,
                 directory_path=target,
-                notice=None,
+                notice=(
+                    "Scan #TR-002 complete — 1 files analyzed.",
+                    "success",
+                    "Scan complete",
+                ),
             )
 
     def test_ignored_keys_skip_redraw_and_layout_show_avoids_clear_on_tty(self) -> None:
@@ -225,6 +268,83 @@ class HomepageTests(unittest.TestCase):
             homepage.run_homepage(console=con, key_reader=lambda: "\x03")
 
         load_theme.assert_not_called()
+
+    def test_enter_on_homepage_invokes_scan_runner_and_returns_to_homepage(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            target = str(Path(tmpdir))
+            key_iter = iter([*target, "\r", "\x03"])
+            frames: list[tuple[str, str | None, tuple[str, str, str] | None]] = []
+            called_with: list[tuple[Path, object, object]] = []
+
+            def fake_show(console, status, state, directory_path=None, notice=None):
+                frames.append((state, directory_path, notice))
+
+            def fake_scan(path: Path, *, console=None, key_reader=None) -> ScanResult:
+                called_with.append((path, console, key_reader))
+                return ScanResult(
+                    scan_id="TR-001",
+                    status=STATUS_DONE,
+                    directory_name=path.name,
+                    directory_path=str(path),
+                    total_files=5,
+                    discovered_files=5,
+                    truncated_by_max_files=False,
+                    tech_stack=["Python"],
+                    languages=["Python"],
+                    duration_seconds=1,
+                    skipped_files=0,
+                    warnings=[],
+                )
+
+            con = make_console()
+            with (
+                patch.object(homepage, "get_system_status", return_value=STATUS),
+                patch.object(homepage, "_show_homepage", side_effect=fake_show),
+            ):
+                homepage.run_homepage(
+                    console=con,
+                    key_reader=lambda: next(key_iter),
+                    scan_runner=fake_scan,
+                )
+
+            self.assertEqual(len(called_with), 1)
+            self.assertEqual(called_with[0][0], Path(target))
+            self.assertIs(called_with[0][1], con)
+            self.assertIsNotNone(called_with[0][2])
+            self.assertEqual(frames[-1][0], STATE_INPUT)
+            self.assertIsNotNone(frames[-1][2])
+            self.assertIn("TR-001", frames[-1][2][0])
+
+    def test_unreadable_directory_blocks_scan_start_with_popup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            target = str(Path(tmpdir))
+            key_iter = iter([*target, "\r", "\r", "\x03"])
+            frames: list[tuple[str, str | None, tuple[str, str, str] | None]] = []
+            scan_called = False
+
+            def fake_show(console, status, state, directory_path=None, notice=None):
+                frames.append((state, directory_path, notice))
+
+            def fake_scan(*_args, **_kwargs):
+                nonlocal scan_called
+                scan_called = True
+                return None
+
+            con = make_console()
+            with (
+                patch.object(homepage, "get_system_status", return_value=STATUS),
+                patch.object(homepage, "_show_homepage", side_effect=fake_show),
+                patch.object(homepage.os, "access", return_value=False),
+            ):
+                homepage.run_homepage(
+                    console=con,
+                    key_reader=lambda: next(key_iter),
+                    scan_runner=fake_scan,
+                )
+
+            self.assertFalse(scan_called)
+            self.assertIn("ACCESS DENIED", con.export_text())
+            self.assertEqual(frames[-1][0], STATE_INPUT)
 
 
 if __name__ == "__main__":

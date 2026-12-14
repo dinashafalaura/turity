@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from rich.align import Align
+from rich.cells import cell_len
 from rich.console import Group
 from rich.table import Table
 from rich.text import Text
@@ -87,6 +88,41 @@ def scroll_window(selected_index, count, max_rows=None):
 def scan_label(language, path):
     """Progress line text: 'Analyzing [PYTHON] src/auth/login.py'."""
     return f"Analyzing [{language.upper()}] {path}"
+
+def middle_truncate(text: str, max_cells: int) -> str:
+    """Truncate ``text`` in the middle to fit within ``max_cells`` display cells."""
+    if max_cells <= 0:
+        return ""
+    if cell_len(text) <= max_cells:
+        return text
+    if max_cells == 1:
+        return "…"
+
+    left_budget = (max_cells - 1) // 2
+    right_budget = (max_cells - 1) - left_budget
+
+    left_chars: list[str] = []
+    left_used = 0
+    for ch in text:
+        w = cell_len(ch)
+        if left_used + w > left_budget:
+            break
+        left_chars.append(ch)
+        left_used += w
+
+    # Reassign any unused wide-char slack from left to right
+    right_budget += left_budget - left_used
+    right_chars: list[str] = []
+    right_used = 0
+    for ch in reversed(text):
+        w = cell_len(ch)
+        if right_used + w > right_budget:
+            break
+        right_chars.append(ch)
+        right_used += w
+
+    return "".join(left_chars) + "…" + "".join(reversed(right_chars))
+
 
 def centered(renderable):
     return Align.center(renderable)

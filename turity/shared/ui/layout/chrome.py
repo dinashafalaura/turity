@@ -3,9 +3,39 @@
 from __future__ import annotations
 
 from rich import box
+from rich.cells import cell_len
 from rich.text import Text
 
 from turity.shared.constants import APP_NAME, APP_VERSION
+
+
+def _middle_truncate(text: str, max_cells: int) -> str:
+    if max_cells <= 0:
+        return ""
+    if cell_len(text) <= max_cells:
+        return text
+    if max_cells == 1:
+        return "…"
+    left_budget = (max_cells - 1) // 2
+    right_budget = (max_cells - 1) - left_budget
+    left_chars: list[str] = []
+    left_used = 0
+    for ch in text:
+        w = cell_len(ch)
+        if left_used + w > left_budget:
+            break
+        left_chars.append(ch)
+        left_used += w
+    right_budget += left_budget - left_used
+    right_chars: list[str] = []
+    right_used = 0
+    for ch in reversed(text):
+        w = cell_len(ch)
+        if right_used + w > right_budget:
+            break
+        right_chars.append(ch)
+        right_used += w
+    return "".join(left_chars) + "…" + "".join(reversed(right_chars))
 
 
 FOOTER_RIGHT = "TURITY TUI · LOCAL-FIRST"
@@ -18,14 +48,30 @@ TOP_BAR_BOX = box.Box("    \n    \n    \n    \n    \n    \n    \n────\n"
 
 BOTTOM_BAR_BOX = box.Box("────\n    \n    \n    \n    \n    \n    \n    \n")
 
-def brand(*details):
+def brand(*details, include_version: bool = True, max_width: int | None = None):
     """'■ TURITY · v1.0' plus optional extra parts such as a path or a count."""
     text = Text()
     text.append("■ ", style="t.accent")
     text.append(APP_NAME, style="t.title")
-    for part in (APP_VERSION,) + details:
-        text.append(" · ", style="t.muted")
-        text.append(str(part), style="t.muted")
+    parts = ([APP_VERSION] if include_version else []) + [str(part) for part in details]
+    if not parts:
+        return text
+
+    if max_width is None:
+        for part in parts:
+            text.append(" · ", style="t.muted")
+            text.append(part, style="t.muted")
+        return text
+
+    base_len = cell_len(text.plain)
+    remaining = max_width - base_len
+    avail = remaining - 3  # room for " · "
+    if avail < 6:
+        return text
+
+    joined = " · ".join(parts)
+    text.append(" · ", style="t.muted")
+    text.append(_middle_truncate(joined, avail), style="t.muted")
     return text
 
 def key_chip(key, label="", disabled=False, key_first=True):
