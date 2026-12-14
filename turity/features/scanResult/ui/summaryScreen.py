@@ -10,7 +10,8 @@ from turity.features.scanResult.logic import (
     ScanSummary,
     buildBreakdownRows,
 )
-from turity.shared.ui import components as c, keys, layout
+from turity.shared.ui import components as c
+from turity.shared.ui import keys, layout
 
 
 def formatDurationValue(
@@ -207,7 +208,9 @@ def exportedOverlay(
             hints=[("E", "Open folder"), ("Esc", "Close"), ("Enter", "Done")],
         )
     else:
-        from turity.features.scanResult.reportResult.exportLocationModal import centeredPopup
+        from turity.features.scanResult.reportResult.exportLocationModal import (
+            centeredPopup,
+        )
 
         frame = centeredPopup(backgroundFrame, popup)
     layout.show(console, frame)
@@ -335,7 +338,11 @@ def runSummaryScreen(
 
     selectedIndex = 0
     while True:
-        itemCount = 0 if summary is None or isEmptySummary(summary) else len(buildSummaryItems(summary))
+        itemCount = (
+            0
+            if summary is None or isEmptySummary(summary)
+            else len(buildSummaryItems(summary))
+        )
         if itemCount > 0:
             selectedIndex = max(0, min(selectedIndex, itemCount - 1))
         backgroundFrame = summaryFrame(
@@ -363,11 +370,16 @@ def runSummaryScreen(
             if savedPath is None:
                 if errorMessage is None:
                     continue
-                from turity.features.scanResult.reportResult.exportLocationModal import centeredPopup
+                from turity.features.scanResult.reportResult.exportLocationModal import (
+                    centeredPopup,
+                )
 
                 popup = c.modal(
                     "PDF EXPORT ERROR",
-                    c.banner(errorMessage or "The destination path could not be validated.", tone="error"),
+                    c.banner(
+                        errorMessage or "The destination path could not be validated.",
+                        tone="error",
+                    ),
                     buttons=[c.button("Close", "Enter", primary=True)],
                     width=min(80, max(40, console.width - 4)),
                 )
