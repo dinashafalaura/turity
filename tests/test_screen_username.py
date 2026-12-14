@@ -369,20 +369,26 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             self.assertIsNone(result)
             self.assertEqual(cfg.read_text(encoding="utf-8"), before_cfg)
 
-    def test_non_tty_fallback_invalid_then_valid_and_eof(self) -> None:
+    def test_non_tty_fallback_empty_valid_and_eof(self) -> None:
         tmpdir, cfg = self.make_temp_dbs(
             config_username="Dina",
         )
         with tmpdir:
+            empty_console = Console(width=80, height=24, record=True, file=io.StringIO())
+            with patch.object(sys, "stdin", io.StringIO("   \n")):
+                empty_res = run_screen_username(
+                    console=empty_console,
+                    config_path=cfg,
+                )
+            self.assertIn(empty_res, SUNDANESE_JAVANESE_NAMES)
+
             console = Console(width=80, height=24, record=True, file=io.StringIO())
-            fake_stdin = io.StringIO("\n   \n  luthfi.dev  \n")
-            with patch.object(sys, "stdin", fake_stdin):
+            with patch.object(sys, "stdin", io.StringIO("  luthfi.dev  \n")):
                 result = run_screen_username(
                     console=console,
                     config_path=cfg,
                 )
             self.assertEqual(result, "luthfi.dev")
-            self.assertIn("Username cannot be empty.", console.export_text())
 
             # EOF leaves JSON untouched and returns None
             eof_console = Console(width=80, height=24, record=True, file=io.StringIO())
@@ -435,15 +441,12 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
                     output_chunks.append(chunk)
 
             try:
-                # Wait for initial render, clear field (Ctrl+U) and submit empty -> error
+                # Wait for initial render, clear field (Ctrl+U), type "  Cecep  ", submit
                 rlist, _, _ = select.select([master_fd], [], [], 5.0)
                 self.assertTrue(rlist, "PTY did not emit initial render")
                 drain(0.25)
 
-                os.write(master_fd, b"\x15\r")
-                drain(0.25)
-
-                os.write(master_fd, b"  Cecep  \r")
+                os.write(master_fd, b"\x15  Cecep  \r")
                 deadline = time.monotonic() + 5.0
                 while time.monotonic() < deadline:
                     rlist, _, _ = select.select([master_fd], [], [], 0.05)
@@ -467,7 +470,6 @@ class TestInteractiveE2E(TempDatabaseMixin, unittest.TestCase):
             pty_text = b"".join(output_chunks).decode("utf-8", errors="replace")
             self.assertIn(doto_lines(HERO_TITLE, max_width=76)[0].strip(), pty_text)
             self.assertIn(HERO_SUBTITLE, pty_text)
-            self.assertIn("Username cannot be empty.", pty_text)
             self.assertIn("RESULT='Cecep'", pty_text)
 
     def test_real_pty_ignores_modified_csi_mouse_and_bracketed_paste(self) -> None:
