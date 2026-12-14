@@ -93,8 +93,10 @@ def build_styles(theme_key: str | None) -> dict[str, str]:
         "t.button.disabled": f"{p['faint']} on {p['surface']}",
         # Wizard step dots
         "t.step.past": str(p["step_past"]),
+        "t.step.mid": str(p["step_mid"]),
         "t.step.current": str(p["step_current"]),
         "t.step.upcoming": str(p["step_upcoming"]),
+        "t.scan.meta": f"bold {p['scan_meta_fg']}",
         # Feedback & banners
         "t.line.flag": f"{p['flag_fg']} on {p['flag_bg']}",
         "t.line.fix": f"{p['text_primary']} on {p['info_bg']}",
@@ -106,6 +108,7 @@ def build_styles(theme_key: str | None) -> dict[str, str]:
         "t.banner.error": f"{p['flag_fg']} on {p['flag_bg']}",
         "t.banner.info": f"{p['text_accent']} on {p['info_bg']}",
         "t.banner.warn": f"{med_fg} on {med_bg}",
+        "t.banner.warn.muted": f"{p['warn_muted'][0]} on {p['warn_muted'][1]}",
         # Flat semantic badges
         "t.badge.required": f"bold {done_fg} on {done_bg}",
         "t.badge.elevated": f"bold {med_fg} on {med_bg}",

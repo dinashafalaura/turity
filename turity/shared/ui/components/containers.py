@@ -11,6 +11,7 @@ from rich.rule import Rule
 from rich.text import Text
 
 from turity.shared.ui.components.controls import button_row
+from turity.shared.ui.components.feedback import badge, banner
 from turity.shared.ui.components.text import section_header
 
 
@@ -75,5 +76,31 @@ def modal(heading, *body, tag=None, buttons=None, width=80):
         style="t.surface",
         border_style="t.border.strong",
         padding=(1, 3),
+        width=width,
+    )
+
+
+def alert_modal(
+    heading: str,
+    message: str,
+    *,
+    tone: str = "error",
+    detail: str | None = None,
+    tag: str | None = None,
+    buttons=None,
+    width: int = 64,
+):
+    """Centered alert pop-up dialog with severity badge and status banner."""
+    badge_label = tag or (
+        "ERR" if tone == "error" else "WARN" if tone == "warning" else "INFO"
+    )
+    items: list[object] = [banner(message, tone=tone, flat=True)]
+    if detail:
+        items.append(Text(detail, style="t.muted"))
+    return modal(
+        heading,
+        *items,
+        tag=badge(badge_label),
+        buttons=buttons,
         width=width,
     )

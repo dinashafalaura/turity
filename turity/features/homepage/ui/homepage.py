@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import os
 from collections.abc import Callable
+from pathlib import Path
 
 from rich.align import Align
 from rich.cells import cell_len
@@ -17,15 +19,18 @@ from turity.features.homepage.logic.directory_validation import (
 )
 from turity.features.homepage.logic.navigation_shortcut import (
     ACTION_EXIT_APPLICATION,
-    ACTION_OPEN_HISTORY,
-    ACTION_OPEN_SETTINGS,
-    ACTION_START_SCAN,
     STATE_INPUT,
     STATE_READY,
+    STATE_SCANNING,
     get_interrupt_action,
-    get_shortcut_action,
 )
 from turity.features.homepage.logic.system_status import get_system_status
+from turity.features.scanner import ScanResult, run_scanner
+from turity.features.scanner.logic.models import (
+    STATUS_CANCELLED,
+    STATUS_DONE,
+    STATUS_ERR,
+)
 from turity.shared.ui import components as c
 from turity.shared.ui import keys, layout, theme
 
@@ -164,7 +169,7 @@ def _show_homepage(
         compact=console.height <= 24,
     )
     if state == STATE_INPUT:
-        hints = [("Enter", "Validate directory"), ("Ctrl+C", "Exit")]
+        hints = [("Enter", "Start scanning"), ("Ctrl+C", "Exit")]
     else:
         hints = [
             ("Enter", "Start scanning"),
@@ -182,11 +187,60 @@ def _show_homepage(
     layout.show(console, frame)
 
 
+def _show_error_popup(
+    active_console: Console,
+    heading: str,
+    message: str,
+    detail: str | None = None,
+    *,
+    key_reader: Callable[[], str] | None = None,
+) -> None:
+    """Display a centered ``c.alert_modal`` pop-up and wait until dismissed."""
+    width = active_console.width
+    height = active_console.height
+    compact_w = width < 70
+    card_width = (
+        max(1, min(70, width - 4))
+        if compact_w
+        else max(1, min(70, width - 6, max(54, int(width * 0.72))))
+    )
+    compact = (height <= 24) or compact_w
+    alert = c.alert_modal(
+        heading,
+        c.middle_truncate(message, max(12, card_width - 10)),
+        tone="error",
+        detail=c.middle_truncate(f"Path: {detail}", max(12, card_width - 8))
+        if detail
+        else None,
+        buttons=[c.button("Enter / Esc  Back to Homepage", primary=True, compact=compact)],
+        width=card_width,
+    )
+    frame = layout.main_screen(
+        Align.center(alert),
+        detail or "",
+        history_disabled=False,
+        hints=[("Enter / Esc", "Back to Homepage"), ("Ctrl+C", "Back")],
+        center_body=True,
+        width=width,
+        height=height,
+        include_version=False,
+    )
+    layout.show(active_console, frame)
+    while True:
+        try:
+            pressed = keys.read_key(key_reader)
+        except KeyboardInterrupt:
+            return
+        if pressed in (keys.ENTER, keys.ESC, keys.CTRL_C):
+            return
+
+
 def run_homepage(
     console: Console | None = None,
     key_reader: Callable[[], str] | None = None,
+    scan_runner: Callable[..., ScanResult | None] = run_scanner,
 ) -> None:
-    """Run Homepage input, validation, and READY-state shortcut handling."""
+    """Run Homepage input and immediately launch scanning on Enter."""
     if console is None:
         theme_key = theme.load_saved_theme_key()
         active_console = theme.make_console(theme_key)
@@ -201,10 +255,59 @@ def run_homepage(
     )
 
     directory_value = ""
-    directory_path: str | None = None
     notice: tuple[str, str, str] | None = None
     current_state = STATE_INPUT
     dirty = True
+
+    def _run_directory_submission(raw_path: str) -> tuple[str, str, str] | None:
+        nonlocal current_state
+        is_valid, target_path, message = validate_directory_path(raw_path)
+        if not is_valid or target_path is None:
+            _show_error_popup(
+                active_console,
+                "INVALID DIRECTORY",
+                message,
+                raw_path.strip() or None,
+                key_reader=key_reader,
+            )
+            return None
+
+        if not os.access(target_path, os.R_OK | os.X_OK):
+            _show_error_popup(
+                active_console,
+                "ACCESS DENIED",
+                "Directory is no longer accessible or lacks read permissions.",
+                str(target_path),
+                key_reader=key_reader,
+            )
+            return None
+
+        current_state = STATE_SCANNING
+        try:
+            result = scan_runner(
+                Path(target_path),
+                console=active_console,
+                key_reader=key_reader,
+            )
+        except KeyboardInterrupt:
+            return ("Scan cancelled by user.", "warning", "Scan cancelled")
+        finally:
+            current_state = STATE_INPUT
+
+        if result is None:
+            return None
+        if result.status == STATUS_CANCELLED:
+            return ("Scan cancelled by user.", "warning", "Scan cancelled")
+        if result.status == STATUS_DONE:
+            scan_ref = f"#{result.scan_id} " if result.scan_id else ""
+            return (
+                f"Scan {scan_ref}complete — {result.total_files} files analyzed.",
+                "success",
+                "Scan complete",
+            )
+        if result.status == STATUS_ERR:
+            return None
+        return None
 
     try:
         with terminal_ctx:
@@ -223,14 +326,7 @@ def run_homepage(
                     pressed = keys.read_key(key_reader, lowercase=False)
 
                     if pressed == keys.ENTER:
-                        is_valid, validated_path, message = validate_directory_path(
-                            directory_value
-                        )
-                        if is_valid and validated_path is not None:
-                            directory_path = str(validated_path)
-                            notice = None
-                            break
-                        notice = (message, "error", "Directory")
+                        notice = _run_directory_submission(directory_value)
                         dirty = True
                         continue
 
@@ -253,48 +349,8 @@ def run_homepage(
                     continue
 
                 directory_value = keys.read_line()
-                is_valid, validated_path, message = validate_directory_path(
-                    directory_value
-                )
-                if is_valid and validated_path is not None:
-                    directory_path = str(validated_path)
-                    notice = None
-                    break
-                notice = (message, "error", "Directory")
+                notice = _run_directory_submission(directory_value)
                 dirty = True
-
-            current_state = STATE_READY
-            while True:
-                _show_homepage(
-                    active_console,
-                    system_status,
-                    STATE_READY,
-                    directory_path=directory_path,
-                    notice=notice,
-                )
-                notice = None
-                key = keys.read_key(key_reader)
-
-                action = get_shortcut_action(key, STATE_READY)
-                if action == ACTION_START_SCAN:
-                    notice = (
-                        "Scanning is unavailable because the Scanner feature "
-                        "is not integrated yet.",
-                        "warning",
-                        "Scanner unavailable",
-                    )
-                elif action == ACTION_OPEN_HISTORY:
-                    notice = (
-                        "History is unavailable because its screen is not integrated yet.",
-                        "warning",
-                        "History unavailable",
-                    )
-                elif action == ACTION_OPEN_SETTINGS:
-                    notice = (
-                        "Settings is unavailable because its screen is not integrated yet.",
-                        "warning",
-                        "Settings unavailable",
-                    )
     except KeyboardInterrupt:
         if get_interrupt_action(current_state) == ACTION_EXIT_APPLICATION:
             active_console.clear()

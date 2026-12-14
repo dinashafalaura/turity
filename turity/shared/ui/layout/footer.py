@@ -15,8 +15,13 @@ def _join_hints(hints, sep="   ·   "):
     for index, (key, action) in enumerate(hints):
         if index > 0:
             text.append(sep, style="t.muted")
-        text.append(key, style="t.muted")
-        text.append(f" {action}", style="t.muted")
+        if key and action:
+            text.append(key, style="t.muted")
+            text.append(f" {action}", style="t.muted")
+        elif key:
+            text.append(key, style="t.muted")
+        elif action:
+            text.append(action, style="t.muted")
     return text
 
 def _footer_needs_wrap(left_plain, right, width):

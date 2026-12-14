@@ -46,12 +46,20 @@ def main_screen(
     footer_right=FOOTER_RIGHT,
     width=None,
     height=None,
+    include_version=True,
 ):
     """Screen template for the main app: 01 Input, 02 Scanning, 03 Result."""
     hint_list = hints or []
+    compact_header = width is not None and width < 76
     return screen(
         body,
-        main_header(*details, history_disabled=history_disabled),
+        main_header(
+            *details,
+            history_disabled=history_disabled,
+            include_version=include_version,
+            compact=compact_header,
+            width=width,
+        ),
         footer(hint_list, right=footer_right, width=width),
         center_body=center_body,
         height=height,
