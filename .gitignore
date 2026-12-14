@@ -1,23 +1,41 @@
-# This folder is also the virtualenv. Ignore the venv parts,
-# keep the project. Collaborators recreate the venv locally.
+# The repository root is also the Python virtual environment.
+# Ignore the venv, not the project.
 bin/
 include/
 lib/
 lib64
-lib64/
-pyvenv.cfg
 share/
-Scripts/
+pyvenv.cfg
 
-# Python cache
+# Python caches
 __pycache__/
 *.py[cod]
+*$py.class
 
-# Generated reports and logs (keep the folder itself)
+# Build / packaging
+build/
+dist/
+*.egg-info/
+
+# Test and tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editor / OS files
+.idea/
+.vscode/
+.DS_Store
+
+# Generated scan output (keep the folder placeholder)
 output/*
 !output/.gitkeep
 
-# Editor / OS
-.vscode/
-.idea/
-.DS_Store
+# Local runtime logs
+*.log
+
+# Windows virtual environment
+Lib/
+Scripts/

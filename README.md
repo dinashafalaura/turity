@@ -12,7 +12,23 @@ cd turityEnv
 python3 -m venv .
 source bin/activate          # Windows: Scripts\activate
 pip install -r requirements.txt
+python -m turity.shared.fonts --install   # Installs bundled Doto & JetBrains Mono fonts
 ```
+
+Set your terminal emulator (or VS Code / Antigravity integrated terminal `terminal.integrated.fontFamily`) to **`JetBrains Mono`** (or `JetBrainsMono Nerd Font Mono`) so the TUI and `Doto` pixel-matrix banners render accurately to the Figma design.
+
+## Running
+
+```bash
+python -m turity          # setup on first run, then homepage
+python -m turity --setup  # re-run the 5-step wizard
+python main.py            # same as python -m turity
+```
+
+The wizard runs once and stores `setup_complete` in `~/.turity/configs.json`.
+Later launches open the Homepage directly. Existing configs without
+`setup_complete` are prompted once after upgrading; use `--setup` to
+reconfigure while `Settings [?]` remains a placeholder.
 
 ## Structure
 
@@ -31,18 +47,21 @@ turity/
 │   ├── findings/       Feature 4: sorting, searching, History [H] (reads shared/database)
 │   └── report/         Feature 5: pandas statistics, A4 PDF + CSV export [E]
 └── shared/             Code shared across features
-    ├── ui/             Design system: theme, layout, components, keys, demo
-    ├── database/       configs.json, history.csv, storage.py
+    ├── assets/fonts/   Bundled SIL OFL Doto & JetBrains Mono .ttf files
+    ├── ui/             Design system: theme, layout, components (incl. doto_title), keys, demo
+    ├── database/       Shared storage API (writes runtime data to ~/.turity/)
     ├── constants.py    App name, severities, themes, limits
+    ├── fonts.py        Shared font paths (for fpdf2) & --install CLI
     └── reportResult/   Sample generated reports
 output/                  Generated PDF/CSV reports (git-ignored)
 docs/                    SKPL, UI/UX design, implementation guide
 ```
 
-User data lives in `turity/shared/database/`:
+User data lives in `~/.turity/` (created automatically on first run) and PDF
+reports default to `~/turity-reports/`:
 
-- `configs.json` — settings from the setup wizard and `[?] Settings`
-- `history.csv` — one row per scan session, shown in `[H] History`
+- `~/.turity/configs.json` — settings from the setup wizard and `[?] Settings`
+- `~/.turity/history.csv` — one row per scan session, shown in `[H] History`
 
 Features must use `turity.shared.database` instead of opening those files
 directly. The shared UI has a component gallery and a developer guide:
